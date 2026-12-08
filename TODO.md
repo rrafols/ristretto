@@ -46,7 +46,7 @@ What is still missing is attribution **per pass** and per-change evidence beyond
 
 - [x] **Object layout per instance** when fields are removed (estimate; done in A0). Later: check it against JOL or `-XX:+PrintFieldLayout`, and handle library superclasses' fields.
 - [ ] Classes to load and verify (startup), and interpreter work avoided.
-- [ ] Methods that cross the JIT's inlining thresholds (35 bytes, 325 bytes for hot methods). B1 confirms whether this actually happened at runtime.
+- [x] Methods that cross the JIT's size limits (35 bytes, 325 bytes for hot call sites, 8000 bytes for compiling at all), in both directions: journaled by `JitLimits`, shown as advice and on the overview. `--jit` confirms whether C2's inlining changed.
 - [ ] **Decompiled Java view** of each method before and after, next to the bytecode.
 
 ---

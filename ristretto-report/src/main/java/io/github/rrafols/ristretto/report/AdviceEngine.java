@@ -46,6 +46,7 @@ final class AdviceEngine {
     engine.writeOnlyFields();
     engine.keepRules();
     engine.inliningBlocked();
+    engine.jitLimits();
     engine.becameUnused();
     engine.debugInfo();
     engine.keptPackages();
@@ -254,6 +255,40 @@ final class AdviceEngine {
               + " what it was meant to protect may be removed.",
           "Fix the class names (rules use dots, inner classes use $) or delete the rule.",
           List.of());
+    }
+  }
+
+  /** Methods that grew past one of HotSpot's size limits (journaled by the core). */
+  private void jitLimits() {
+    List<Event> huge = ctx.events.stream().filter(e -> e.reasonCode().equals("jit.huge-method.up")).toList();
+    if (!huge.isEmpty()) {
+      add("high", "JIT", huge.size() + " method(s) grew too large for the JIT to compile",
+          "Inlining made these methods larger than 8000 bytes of bytecode (HugeMethodLimit). HotSpot"
+              + " never compiles such methods: they run in the interpreter.",
+          "If any of them is hot, the program can become many times slower.",
+          "Exclude their callees from inlining (-keep,allowshrinking, or a lower --level), or split"
+              + " the method. Run with --jit to measure the effect.",
+          ids(huge));
+    }
+    List<Event> hot = ctx.events.stream().filter(e -> e.reasonCode().equals("jit.hot-inline-limit.up")).toList();
+    if (!hot.isEmpty()) {
+      add("medium", "JIT", hot.size() + " method(s) grew past C2's inlining limit",
+          "Inlining made these methods larger than 325 bytes of bytecode (FreqInlineSize). C2 does"
+              + " not inline methods that size into their callers, even at hot call sites.",
+          "Where one of them was inlined by C2 before, its callers now pay for a call. Often"
+              + " harmless (the method does enough work), sometimes a measurable slowdown.",
+          "Check the Runtime page (--jit) for \"C2 no longer inlines\" findings. --level speed"
+              + " keeps callers smaller.",
+          ids(hot));
+    }
+    List<Event> small = ctx.events.stream().filter(e -> e.reasonCode().equals("jit.inline-limit.up")).toList();
+    if (!small.isEmpty()) {
+      add("info", "JIT", small.size() + " method(s) grew past 35 bytes",
+          "These methods are now over 35 bytes of bytecode (MaxInlineSize), so the JIT inlines them"
+              + " only at call sites it sees as hot.",
+          "Cold call sites keep a call. Rarely matters.",
+          "Nothing to do in most cases.",
+          ids(small));
     }
   }
 

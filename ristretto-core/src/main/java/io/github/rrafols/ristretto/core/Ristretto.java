@@ -299,6 +299,7 @@ public final class Ristretto {
       fieldsAfter += c.node().fields.size();
     }
     JarOutput.write(output, outClasses, pool.resources());
+    JitLimits.journal(journal, originals, finalClasses, mangle.mapping());
     phase("write");
 
     List<String> verifyErrors = List.of();

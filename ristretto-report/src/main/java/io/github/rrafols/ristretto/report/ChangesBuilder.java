@@ -404,6 +404,17 @@ final class ChangesBuilder {
           "(" + Fmt.bytes(before.code()) + " → " + Fmt.bytes(after.code()) + " of method code) to"
               + " interpret and compile.", "changes.html"));
     }
+    long nowInlinable = ctx.events.stream().filter(e -> e.reasonCode().equals("jit.inline-limit.down")).count();
+    long nowHotInlinable = ctx.events.stream().filter(e -> e.reasonCode().equals("jit.hot-inline-limit.down")).count();
+    long grewPast = ctx.events.stream().filter(e -> e.reasonCode().endsWith(".up") && e.pass().equals("jit-limits")).count();
+    if (nowInlinable + nowHotInlinable > 0) {
+      points.add(new ImpactPoint(plural((int) (nowInlinable + nowHotInlinable), "method") + " now inlinable by the JIT",
+          (nowInlinable > 0 ? plural((int) nowInlinable, "method") + " shrank to 35 bytes or less (inlined at any call site)" : "")
+              + (nowInlinable > 0 && nowHotInlinable > 0 ? ", " : "")
+              + (nowHotInlinable > 0 ? plural((int) nowHotInlinable, "method") + " to 325 bytes or less (inlined at hot call sites)" : "")
+              + (grewPast > 0 ? "; " + plural((int) grewPast, "method") + " grew past a limit (see Advice)" : "") + ".",
+          "advice.html"));
+    }
     InstanceLayout.Change best = null;
     for (InstanceLayout.Change c : instanceChanges()) {
       if (best == null || c.classicSaved() > best.classicSaved()) {
