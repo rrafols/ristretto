@@ -243,11 +243,20 @@ public final class JitAnalysis {
       }
     }
     boolean anyC2 = before.values().stream().anyMatch(t -> t.level() == 4);
-    if (!anyC2) {
+    boolean anyCompiled = before.values().stream().anyMatch(t -> t.level() > 0);
+    if (!anyCompiled) {
+      findings.add(new Finding("info", "jit.no-c2", "The workload is too short for the JIT",
+          "The JIT compiled " + originalSummary.compilations() + " methods, all of them from the"
+              + " JDK: none of the program's own methods ran often enough to be compiled, so"
+              + " there is no machine code to compare and these results describe startup and"
+              + " the interpreter. Give the workload more to do (more iterations or data, e.g."
+              + " through --jit-args) to see the JIT compilers at work.", null));
+    } else if (!anyC2) {
       findings.add(new Finding("info", "jit.no-c2", "The workload is too short to reach C2",
           "No program method was compiled by C2 in the original run, so these results describe"
-              + " startup and the interpreter, not peak performance. Use a longer workload"
-              + " (more iterations or data) to see the optimizing compiler at work.", null));
+              + " startup, the interpreter and C1, not peak performance. Use a longer workload"
+              + " (more iterations or data, e.g. through --jit-args) to see the optimizing"
+              + " compiler at work.", null));
     }
 
     List<InlineVerdict> verdicts = new ArrayList<>();

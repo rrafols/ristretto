@@ -138,7 +138,8 @@ public final class JitRunner {
         .limit(w.asmMethods())
         .toList();
     if (busiest.isEmpty()) {
-      return new MachineCode("", List.of(), "No program method was compiled by the JIT.");
+      return new MachineCode("", List.of(), "None of the program's own methods was compiled (only JDK code was),"
+          + " so there is no machine code to compare: see the findings above.");
     }
     List<String> ids = busiest.stream().map(JitReport.MethodComparison::method).toList();
     String textBefore = printRun(runtime, w, original, ids, dir, "original-asm");

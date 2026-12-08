@@ -94,6 +94,9 @@
 
     @if(r.machineCode() != null)
     <h3>Machine code</h3>
+    @if(r.machineCode().methods().isEmpty())
+    <p class="empty">${r.machineCode().note()}</p>
+    @else
     <p class="muted">The busiest methods, as the JIT compiled them in its last compilation (C2 when it got there), original against optimized, from <code>-XX:CompileCommand=print</code> in one extra run of each. Disassembler: ${r.machineCode().disassembler()}. Calls, traps, polls and implicit checks come from HotSpot's own annotations, so they are exact even without mnemonics.</p>
     @if(!r.machineCode().note().isEmpty())<p class="note">${r.machineCode().note()}</p>@endif
     @for(var m : r.machineCode().methods())
@@ -136,11 +139,12 @@
     @endfor
     <p class="hint">Highlighted in the listings: <span class="asm-key asm-call">Java and runtime calls</span> <span class="asm-key asm-trap">uncommon traps</span> <span class="asm-key asm-poll">safepoint polls</span> <span class="asm-key asm-check">implicit checks</span></p>
     @endif
+    @endif
 
     <h3>Program methods</h3>
     <p class="muted">Highest tier reached, when C2 first compiled the method (time since JVM start) and the size of its C2 machine code. Samples are CPU samples where the method was on the stack.</p>
     @if(r.methods().isEmpty())
-      <p class="empty">The JIT did not compile any program method.</p>
+      <p class="empty">None of the program's own methods was compiled: the JIT compiled only JDK code.</p>
     @else
     <div class="table-tools"><input type="search" class="filter" placeholder="Filter ${r.methods().size()} methods…" aria-label="Filter methods"></div>
     <table class="data sortable">

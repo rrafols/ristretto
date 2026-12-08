@@ -82,6 +82,14 @@ class JitAnalysisTest {
   void shortWorkloadSaysSo() {
     RuntimeComparison rc = compare(rec().c1(MAIN), rec().c1(MAIN), times(100), times(100));
     assertThat(codes(rc)).contains("jit.no-c2");
+    assertThat(finding(rc, "jit.no-c2").title()).contains("reach C2");
+  }
+
+  @Test
+  void workloadTooShortForAnyCompilationSaysSo() {
+    RuntimeComparison rc = compare(rec(), rec(), times(100), times(100));
+    assertThat(finding(rc, "jit.no-c2").title()).isEqualTo("The workload is too short for the JIT");
+    assertThat(finding(rc, "jit.no-c2").detail()).contains("none of the program's own methods");
   }
 
   @Test
