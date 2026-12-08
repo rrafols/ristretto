@@ -1,0 +1,218 @@
+# Ristretto
+
+**A Java bytecode shrinker, optimizer and obfuscator that explains everything it does.**
+
+Ristretto takes your jar and produces a smaller, faster one:
+
+- **Shrinking**: removes classes, methods and fields that nothing can reach.
+- **Optimizing**: inlines methods, folds constants, removes dead code and write-only fields, and marks classes final.
+- **Obfuscating**: renames classes and members to short names and writes a ProGuard-compatible mapping file.
+
+Each run also produces an **HTML report** that you can browse offline. It shows what was removed and why the rest was kept, which methods matter most, how each one was optimized (with bytecode diffs), what could *not* be optimized, and what to change in your code so the problem goes away.
+
+It reads **ProGuard-style configuration**, so existing `-keep` rules carry over.
+
+```
+$ ristretto --in shop.jar --out shop-min.jar --config shop.pro --report report/
+Classes       20 →      17
+Methods       77 →      50
+Fields        27 →      24
+Size     19.8 KB → 13.6 KB (-31.4%)
+Output   shop-min.jar
+Report   file:///…/report/index.html
+Done in 0.27 s
+```
+
+> **Status: early development (0.1.0-SNAPSHOT).** The output is verified and the test suite runs real programs before and after optimization, but don't ship production builds with it yet without your own tests. See [Limitations](#limitations).
+
+## Quick start
+
+You need **JDK 21 or newer**.
+
+```bash
+git clone https://github.com/rrafols/ristretto.git
+cd ristretto
+./mvnw -q package -DskipTests        # builds ristretto-cli/target/ristretto-cli-*-all.jar
+
+alias ristretto="java -jar $PWD/ristretto-cli/target/ristretto-cli-0.1.0-SNAPSHOT-all.jar"
+
+# An application: the Main-Class in its manifest is the entry point, no rules needed.
+ristretto --in app.jar --out app-min.jar --report report/
+
+# A library: say what its public API is.
+ristretto --in lib.jar --out lib-min.jar \
+  --keep 'public class com.example.** { public protected *; }'
+```
+
+Open `report/index.html` in a browser. The report is static HTML with no server and no network access.
+
+To see a complete run, try one of the [examples](examples/):
+
+```bash
+examples/run.sh kitchen-sink     # builds, optimizes, runs both versions and compares their output
+```
+
+## The report
+
+| Page | What it shows |
+|---|---|
+| **Overview** | Size before and after, where the bytes go (constant pool, code, debug info…), top recommendations |
+| **Advice** | Findings with *why it matters* and *how to avoid it*: dead code, write-only fields, reflection the analysis can't see, methods that couldn't be inlined, overly broad keep rules |
+| **Critical methods** | Methods ranked by a JFR CPU profile (`--profile app.jfr`), or by a static heuristic (loops, call sites, size) without one, along with what was done and what was blocked |
+| **Passes** | Every optimization pass and round, with timings and the events each one produced |
+| **Explorer** | Package tree, plus one page per class: fate, new name, why it was kept (a chain back to the rule or entry point), each member's fate, and before/after bytecode diffs |
+| **Removed** | Everything that was removed, grouped by reason |
+| **Keep rules** | Each rule and what it matched; rules that matched nothing are flagged |
+| **Mapping** | Searchable old-name → new-name table |
+| **Diagnostics** | Warnings: missing classes, dynamic reflection, class names read at runtime |
+
+`report.json` holds the same data in machine-readable form.
+
+## What it does
+
+### Shrinking
+
+Rapid-type-analysis reachability starts from the entry points: keep rules, the manifest `Main-Class`, `META-INF/services` providers, and Java agents. Virtual calls only reach classes that are actually instantiated. Every kept item records the *first reason* it became live, so the report can explain any item as a chain, e.g. "`Deep.deep()` ← called from `Helper.help()` ← called from `Main.main()` ← kept by rule at `app.pro:4`".
+
+Some things are kept without any rule:
+
+| Situation | What is kept |
+|---|---|
+| `Class.forName("x.Y")`, `X.class.getDeclaredField("f")`, method-handle lookups and field updaters with constant arguments | the target class or member, with its name |
+| `META-INF/services/…` | the providers, and the service file is rewritten after renaming |
+| Enums | `values()` and `valueOf()` |
+| `Serializable` classes | `serialVersionUID`, serialization hooks, the names of serialized fields, and a record's canonical constructor |
+| Records whose `toString()` is generated | the class name, since `toString()` prints it |
+| Annotations, native methods | element names; JNI method and class names |
+
+Reflection with computed names is reported as a **warning**, so you can add the right rule.
+
+### Optimizing
+
+The passes run in rounds until nothing changes. Shrinking runs again after every round, so code that optimization made unreachable is removed too.
+
+| Pass | Effect |
+|---|---|
+| `assume-no-side-effects` | removes calls listed in `-assumenosideeffects` (e.g. debug logging) |
+| `inline-trivial` | inlines getters, setters, constant-returning and empty methods |
+| `inline-methods` | inlines small methods, and methods with a single call site that can then be removed. Only calls with one possible target are inlined; the pass checks access rules, class-initialization order and size limits |
+| `peephole` | folds constant arithmetic and branches, removes `x*1`, `x+0`, push/pop pairs, redundant jumps, single-use locals and unreachable code |
+| `write-only-fields` | removes fields that are assigned but never read, keeping any side effects of the assigned value |
+| `make-final` | marks classes without subclasses final |
+| `strip-attributes` | removes debug info and metadata according to `-keepattributes` or the level |
+
+With `-allowaccessmodification` (or `--allow-access-modification`), private fields may be widened so that their accessors can be inlined across classes. Each widening is journaled.
+
+**Levels** (`--level`): `balanced` (default), `size` (strips line numbers too and runs more rounds), `speed` (inlines more aggressively and keeps callers small for the JIT).
+
+### Obfuscating
+
+Classes, fields and methods are renamed to short names. Packages are renamed as units, so package-private access keeps working. Methods that override each other share a name, including interface methods implemented through a superclass. Overrides of library methods (`toString`, `run`, `compareTo`…) keep their names. Lambdas, serializable lambdas and service files are handled. The mapping file uses the ProGuard format, so existing retrace tools work with it.
+
+## Configuration
+
+Ristretto reads the familiar subset of ProGuard's syntax:
+
+```proguard
+-keep public class com.example.Main {
+    public static void main(java.lang.String[]);
+}
+-keepclassmembers enum * { public static **[] values(); }
+-keepnames class com.example.model.**          # keep names, still shrink and optimize
+-keep,allowobfuscation interface com.example.Api
+-assumenosideeffects class android.util.Log { public static int d(...); }
+-keepattributes Signature,*Annotation*,SourceFile,LineNumberTable
+-allowaccessmodification
+-repackageclasses 'x'
+-renamesourcefileattribute SourceFile
+-dontwarn org.slf4j.**
+-include common.pro
+```
+
+Supported: `-keep`, `-keepclassmembers`, `-keepclasseswithmembers` and their `*names` variants, the `allowshrinking`, `allowoptimization` and `allowobfuscation` modifiers, wildcards (`*`, `**`, `?`, `***`, `...`, `<init>`, `<fields>`, `<methods>`), `extends`/`implements` and annotation conditions, `-dontshrink`, `-dontoptimize`, `-dontobfuscate`, `-keepattributes`, `-assumenosideeffects`, `-allowaccessmodification`, `-repackageclasses`, `-renamesourcefileattribute`, `-adaptclassstrings`, `-optimizationpasses`, `-dontwarn`, `-injars`, `-outjars`, `-libraryjars`, `-include` and `-basedirectory`. Directives with no meaning for Ristretto (`-verbose`, `-dontpreverify`…) are accepted and ignored; unknown ones are reported, not fatal.
+
+### Command line
+
+```
+ristretto --in <jar|dir>... --out <jar|dir> [options]
+
+  -i, --in                     program input (repeatable)
+  -o, --out                    output jar or directory
+  -l, --lib                    library jars used for analysis only (repeatable); the JDK is always available
+  -c, --config                 ProGuard-style configuration file (repeatable)
+  -k, --keep                   inline rule, e.g. 'class com.example.Main { *; }'
+  -r, --report                 write the HTML report to this directory
+  -m, --mapping                write the name mapping
+      --profile                JFR recording (.jfr) or collapsed stacks, to rank critical methods
+      --level                  size | balanced | speed
+      --passes                 maximum optimization rounds
+      --no-shrink / --no-optimize / --no-obfuscate
+      --allow-access-modification
+      --no-verify              skip verification of the output
+      --jdk-home               JDK to resolve platform classes against
+  -q, --quiet
+```
+
+Exit codes: `0` success, `2` usage or configuration error, `3` the output failed verification.
+
+### From Java
+
+```java
+RunResult r = Ristretto.run(RistrettoOptions.create()
+    .input(Path.of("app.jar"))
+    .config(Path.of("app.pro"))
+    .output(Path.of("app-min.jar"))
+    .report(Path.of("report"))
+    .level(OptimizationLevel.SIZE));
+```
+
+Use the `io.github.rrafols.ristretto:ristretto-core` artifact.
+
+## Profile-guided reports
+
+Record a CPU profile of a representative run and pass it in:
+
+```bash
+java -XX:StartFlightRecording=filename=app.jfr,settings=profile -jar app.jar
+ristretto --in app.jar --out app-min.jar --profile app.jfr --report report/
+```
+
+The *Critical methods* page then ranks methods by measured self and total CPU time. Next to each method it shows what Ristretto did and what blocked further optimization, which is the shortest path to the changes that matter. Collapsed-stack files (async-profiler `collapsed` output) work too.
+
+## Building and testing
+
+```bash
+./mvnw verify          # compiles, runs unit and integration tests
+```
+
+The integration tests (`ristretto-it`) compile the example programs and a "stress" program. That program exercises dispatch, bridges, enums with bodies, static initialization order, exceptions, string switches, nestmates, lambdas and more. Each is optimized with every important combination of settings, then both versions run in separate JVMs and their output must be identical.
+
+### Project layout
+
+| Module | Responsibility |
+|---|---|
+| `ristretto-journal` | the event journal every pass writes to; ids and naming helpers |
+| `ristretto-model` | class pool (program and library classes), hierarchy and resolution, input loading, jar output |
+| `ristretto-config` | ProGuard-style configuration parser, name matchers, attribute policy |
+| `ristretto-analysis` | keep-rule matching, reachability with why-chains, reflection detection, metrics, profiles |
+| `ristretto-opt` | optimization passes and the pass manager |
+| `ristretto-mangle` | renaming and the mapping file |
+| `ristretto-report` | the HTML report (jte templates), advice engine, class file statistics |
+| `ristretto-core` | the pipeline that ties it all together |
+| `ristretto-cli` | the command line (picocli), including a self-contained `-all` jar |
+| `ristretto-testkit` | in-memory compiler and process helpers for tests |
+| `ristretto-it` | end-to-end tests |
+
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) explains the design. To contribute, see [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Limitations
+
+- **JVM bytecode only.** It doesn't produce Android dex, and there is no Maven or Gradle plugin yet (use the CLI or the Java API).
+- Methods with `try`/`catch` are not inlined yet, and there is no class merging or argument removal yet.
+- Inlined code has no line numbers of its own: a stack trace points at the call site.
+- Reflection with computed names, and frameworks that rely on it (DI containers, JSON mappers, ORMs), need keep rules, as with ProGuard. The report lists the places it found.
+- Obfuscation changes what `Class.getName()` and `getSimpleName()` return. Ristretto warns where your code reads class names; use `-keepnames` where the names matter.
+
+## License
+
+[Apache License 2.0](LICENSE)

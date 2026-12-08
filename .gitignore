@@ -1,0 +1,9 @@
+target/
+*.class
+!src/test/resources/**/*.class
+.idea/
+*.iml
+.vscode/
+.DS_Store
+/out/
+/report/
