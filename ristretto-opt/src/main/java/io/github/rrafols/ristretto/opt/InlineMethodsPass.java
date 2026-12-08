@@ -145,7 +145,10 @@ public final class InlineMethodsPass implements Pass {
           for (Widening w : toWiden) {
             AccessWidener.widen(ctx, id(), caller, w.refOwner(), w.field());
           }
-          inline(caller, m, call, target, spill);
+          // Fresh locals for every body. Sharing them between bodies would mean fewer locals, but
+          // the peephole pass then cannot tell single-use locals apart and the code grows; the
+          // frames do not care (FrameTrimmer marks dead locals TOP).
+          inline(m, call, target, spill, m.maxLocals);
           caller.markCodeModified();
           changed = true;
           Stats s = stats.computeIfAbsent(calleeId, k -> new Stats());
@@ -554,10 +557,9 @@ public final class InlineMethodsPass implements Pass {
   // ------------------------------------------------------------ transformation
 
   private static void inline(
-      ClassInfo caller, MethodNode m, MethodInsnNode call, MethodRef target, List<Type> spill) {
+      MethodNode m, MethodInsnNode call, MethodRef target, List<Type> spill, int base) {
     MethodNode callee = target.method();
     boolean isStatic = (callee.access & Opcodes.ACC_STATIC) != 0;
-    int base = m.maxLocals;
     InsnList out = new InsnList();
 
     // Arguments are on the stack (last on top): store them into fresh locals.
@@ -648,7 +650,7 @@ public final class InlineMethodsPass implements Pass {
     }
     m.instructions.insert(call, out);
     m.instructions.remove(call);
-    m.maxLocals = Math.max(base + callee.maxLocals, next);
+    m.maxLocals = Math.max(m.maxLocals, Math.max(base + callee.maxLocals, next));
     m.maxStack = m.maxStack + callee.maxStack + 1;
   }
 
