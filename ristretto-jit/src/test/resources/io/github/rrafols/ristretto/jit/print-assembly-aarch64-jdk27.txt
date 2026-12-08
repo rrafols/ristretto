@@ -1,0 +1,604 @@
+============================= C1-compiled nmethod ==============================
+----------------------------------- Assembly -----------------------------------
+
+Compiled method (c1) 60   58       3       com.example.hot.Text::vowels (34 bytes)
+ total in heap  [0x000000011b437bc8,0x000000011b4385e0] = 2584
+ main code      [0x000000011b437cc0,0x000000011b438548] = 2184
+ stub code      [0x000000011b438548,0x000000011b4385c8] = 128
+ oops           [0x000000011b4385c8,0x000000011b4385e0] = 24
+ mutable data [0x00000074a30a2bc0,0x00000074a30a2d58] = 408
+ relocation     [0x00000074a30a2bc0,0x00000074a30a2cc0] = 256
+ metadata       [0x00000074a30a2cc0,0x00000074a30a2d58] = 152
+ immutable data [0x00000074a2d64f00,0x00000074a2d6514c] = 588
+ dependencies   [0x00000074a2d64f00,0x00000074a2d64f18] = 24
+ nul chk table  [0x00000074a2d64f18,0x00000074a2d64f30] = 24
+ scopes pcs     [0x00000074a2d64f30,0x00000074a2d65060] = 304
+ scopes data    [0x00000074a2d65060,0x00000074a2d65148] = 232
+
+[Constant Pool (empty)]
+
+
+Loading hsdis library failed, undisassembled code is shown in MachCode section
+[MachCode]
+[Verified Entry Point]
+  # {method} {0x0000000141401c78} 'vowels' '(Ljava/lang/String;)I' in 'com/example/hot/Text'
+  # parm0:    c_rarg1:c_rarg1 
+                        = 'java/lang/String'
+  #           [sp+0x90]  (sp of caller)
+  0x000000011b437cc0: 1f20 03d5 | e953 40d1 | 3f01 00f9 | ff43 02d1 | fd7b 08a9 | 2801 0018 | 8923 40b9 | 1f01 09eb 
+  0x000000011b437ce0: e000 0054 
+
+  0x000000011b437ce4: ;   {runtime_call Stub::method_entry_barrier_stub (stub gen)}
+  0x000000011b437ce4: 08b8 98d2 | 4853 a4f2 | 2800 c0f2 | 0001 3fd6 | 0200 0014 | 0100 0000 | fd03 01aa | fd37 00f9 
+  0x000000011b437d04: ;   {metadata(method data for {method} {0x0000000141401c78} 'vowels' '(Ljava/lang/String;)I' in 'com/example/hot/Text')}
+  0x000000011b437d04: 0100 84d2 | 0128 a8f2 | 2100 c0f2 | 2270 40b9 | 4208 0011 | 2270 00b9 | 4224 1f12 | 5f00 0071 
+  0x000000011b437d24: 4035 0054 | 0000 a052 | 0300 a052 
+
+  0x000000011b437d30: ; implicit exception: dispatches to 0x000000011b4383ec
+  0x000000011b437d30: bf03 40f9 | e103 1daa 
+
+  0x000000011b437d38: ;   {metadata(method data for {method} {0x0000000141401c78} 'vowels' '(Ljava/lang/String;)I' in 'com/example/hot/Text')}
+  0x000000011b437d38: 0200 84d2 | 0228 a8f2 | 2200 c0f2 | 2100 40f9 | 21fc 6ad3 | 21d4 76d3 | 211c 60d2 | 0916 80d2 
+  0x000000011b437d58: 4868 69f8 | 1f01 01eb | 2002 0054 | 2941 0091 | 2841 03d1 | 68ff ffb5 | 0916 80d2 | 4868 69f8 
+  0x000000011b437d78: c800 00b4 | 2941 0091 | 2841 03d1 | 88ff ffb5 | 0915 80d2 | 0700 0014 | 4960 298b | e803 1faa 
+  0x000000011b437d98: 217d a8c8 | 1f01 1feb | edff ff17 | 2921 0091 | 4868 69f8 | 0805 0091 | 4868 29f8 
+
+  0x000000011b437db4: ;   {metadata(method data for {method} {0x000000ff00180ab0} 'length' '()I' in 'java/lang/String')}
+  0x000000011b437db4: 0167 90d2 | 2120 a8f2 | 2100 c0f2 | 2270 40b9 | 4208 0011 | 2270 00b9 | 424c 1f12 | 5f00 0071 
+  0x000000011b437dd4: e030 0054 | a113 40b9 | 4100 00b4 | 610f 018b 
+
+  0x000000011b437de4: ; implicit exception: dispatches to 0x000000011b438410
+  0x000000011b437de4: 2208 40b9 | e403 1daa 
+
+  0x000000011b437dec: ;   {metadata(method data for {method} {0x000000ff00180ab0} 'length' '()I' in 'java/lang/String')}
+  0x000000011b437dec: 0567 90d2 | 2520 a8f2 | 2500 c0f2 | 8400 40f9 | 84fc 6ad3 | 84d4 76d3 | 841c 60d2 | 0916 80d2 
+  0x000000011b437e0c: a868 69f8 | 1f01 04eb | 2002 0054 | 2941 0091 | 2841 03d1 | 68ff ffb5 | 0916 80d2 | a868 69f8 
+  0x000000011b437e2c: c800 00b4 | 2941 0091 | 2841 03d1 | 88ff ffb5 | 0915 80d2 | 0700 0014 | a960 298b | e803 1faa 
+  0x000000011b437e4c: 247d a8c8 | 1f01 1feb | edff ff17 | 2921 0091 | a868 69f8 | 0805 0091 | a868 29f8 
+
+  0x000000011b437e68: ;   {metadata(method data for {method} {0x000000ff004f99e0} 'coder' '()B' in 'java/lang/String')}
+  0x000000011b437e68: 0481 9ed2 | 0420 a8f2 | 2400 c0f2 | 8570 40b9 | a508 0011 | 8570 00b9 | a54c 1f12 | bf00 0071 
+  0x000000011b437e88: 602c 0054 
+
+  0x000000011b437e8c: ;   {metadata(method data for {method} {0x000000ff004f99e0} 'coder' '()B' in 'java/lang/String')}
+  0x000000011b437e8c: 0481 9ed2 | 0420 a8f2 | 2400 c0f2 | 855c 40f9 | a504 0091 | 855c 00f9 | a433 8039 
+
+  0x000000011b437ea8: ;   {metadata(method data for {method} {0x000000ff004f99e0} 'coder' '()B' in 'java/lang/String')}
+  0x000000011b437ea8: 0581 9ed2 | 0520 a8f2 | 2500 c0f2 | a664 40f9 | c604 0091 | a664 00f9 | 851c 0853 | a57c 1813 
+  0x000000011b437ec8: a510 0012 | 4628 c51a | 1f00 066b 
+
+  0x000000011b437ed4: ;   {metadata(method data for {method} {0x0000000141401c78} 'vowels' '(Ljava/lang/String;)I' in 'com/example/hot/Text')}
+  0x000000011b437ed4: 0500 84d2 | 0528 a8f2 | 2500 c0f2 | 081b 80d2 | 091d 80d2 | 06a1 899a | a768 66f8 | e704 0091 
+  0x000000011b437ef4: a768 26f8 | aa25 0054 | e503 1daa 
+
+  0x000000011b437f00: ;   {metadata(method data for {method} {0x0000000141401c78} 'vowels' '(Ljava/lang/String;)I' in 'com/example/hot/Text')}
+  0x000000011b437f00: 0600 84d2 | 0628 a8f2 | 2600 c0f2 | a500 40f9 | a5fc 6ad3 | a5d4 76d3 | a51c 60d2 | e903 78b2 
+  0x000000011b437f20: c868 69f8 | 1f01 05eb | 2002 0054 | 2941 0091 | 2881 04d1 | 68ff ffb5 | e903 78b2 | c868 69f8 
+  0x000000011b437f40: c800 00b4 | 2941 0091 | 2881 04d1 | 88ff ffb5 | e913 7db2 | 0700 0014 | c960 298b | e803 1faa 
+  0x000000011b437f60: 257d a8c8 | 1f01 1feb | edff ff17 | 2921 0091 | c868 69f8 | 0805 0091 | c868 29f8 
+
+  0x000000011b437f7c: ;   {metadata(method data for {method} {0x000000ff00180b08} 'charAt' '(I)C' in 'java/lang/String')}
+  0x000000011b437f7c: 05c0 81d2 | 0520 a0f2 | e51f c0f2 | a670 40b9 | c608 0011 | a670 00b9 | c64c 1f12 | df00 0071 
+  0x000000011b437f9c: c024 0054 | e503 1daa 
+
+  0x000000011b437fa4: ;   {metadata(method data for {method} {0x000000ff00180b08} 'charAt' '(I)C' in 'java/lang/String')}
+  0x000000011b437fa4: 06c0 81d2 | 0620 a0f2 | e61f c0f2 | a500 40f9 | a5fc 6ad3 | a5d4 76d3 | a51c 60d2 | 0916 80d2 
+  0x000000011b437fc4: c868 69f8 | 1f01 05eb | 2002 0054 | 2941 0091 | 2841 03d1 | 68ff ffb5 | 0916 80d2 | c868 69f8 
+  0x000000011b437fe4: c800 00b4 | 2941 0091 | 2841 03d1 | 88ff ffb5 | 0915 80d2 | 0700 0014 | c960 298b | e803 1faa 
+  0x000000011b438004: 257d a8c8 | 1f01 1feb | edff ff17 | 2921 0091 | c868 69f8 | 0805 0091 | c868 29f8 
+
+  0x000000011b438020: ;   {metadata(method data for {method} {0x000000ff004f8b18} 'isLatin1' '()Z' in 'java/lang/String')}
+  0x000000011b438020: 0540 80d2 | 0520 a0f2 | e51f c0f2 | a670 40b9 | c608 0011 | a670 00b9 | c64c 1f12 | df00 0071 
+  0x000000011b438040: a020 0054 
+
+  0x000000011b438044: ;   {metadata(method data for {method} {0x000000ff004f8b18} 'isLatin1' '()Z' in 'java/lang/String')}
+  0x000000011b438044: 0540 80d2 | 0520 a0f2 | e51f c0f2 | a65c 40f9 | c604 0091 | a65c 00f9 | 9f00 0071 
+
+  0x000000011b438060: ;   {metadata(method data for {method} {0x000000ff004f8b18} 'isLatin1' '()Z' in 'java/lang/String')}
+  0x000000011b438060: 0440 80d2 | 0420 a0f2 | e41f c0f2 | 0819 80d2 | 091b 80d2 | 0511 899a | 8668 65f8 | c604 0091 
+  0x000000011b438080: 8668 25f8 | 2101 0054 
+
+  0x000000011b438088: ;   {metadata(method data for {method} {0x000000ff004f8b18} 'isLatin1' '()Z' in 'java/lang/String')}
+  0x000000011b438088: 0440 80d2 | 0420 a0f2 | e41f c0f2 | 8574 40f9 | a504 0091 | 8574 00f9 | e403 0032 | 0200 0014 
+  0x000000011b4380a8: 0400 a052 | 8400 0012 | 9f00 0071 
+
+  0x000000011b4380b4: ;   {metadata(method data for {method} {0x000000ff00180b08} 'charAt' '(I)C' in 'java/lang/String')}
+  0x000000011b4380b4: 04c0 81d2 | 0420 a0f2 | e41f c0f2 | 081b 80d2 | 091d 80d2 | 0501 899a | 8668 65f8 | c604 0091 
+  0x000000011b4380d4: 8668 25f8 | 2007 0054 
+
+  0x000000011b4380dc: ;   {metadata(method data for {method} {0x000000ff00180b08} 'charAt' '(I)C' in 'java/lang/String')}
+  0x000000011b4380dc: 04c0 81d2 | 0420 a0f2 | e41f c0f2 | 887c 40f9 | 0805 0091 | 887c 00f9 
+
+  0x000000011b4380f4: ;   {metadata(method data for {method} {0x000000ff0019af18} 'charAt' '([BI)C' in 'java/lang/StringLatin1')}
+  0x000000011b4380f4: 040e 8ed2 | 2420 a8f2 | 2400 c0f2 | 8570 40b9 | a508 0011 | 8570 00b9 | a54c 1f12 | bf00 0071 
+  0x000000011b438114: 001b 0054 
+
+  0x000000011b438118: ;   {metadata(method data for {method} {0x000000ff0019af18} 'charAt' '([BI)C' in 'java/lang/StringLatin1')}
+  0x000000011b438118: 040e 8ed2 | 2420 a8f2 | 2400 c0f2 | 8854 40f9 | 0805 0091 | 8854 00f9 
+
+  0x000000011b438130: ;   {metadata(method data for {method} {0x000000ff004f9d50} 'checkIndex' '(II)V' in 'java/lang/String')}
+  0x000000011b438130: 043e 8ed2 | 2420 a8f2 | 2400 c0f2 | 8570 40b9 | a508 0011 | 8570 00b9 | a54c 1f12 | bf00 0071 
+  0x000000011b438150: 201a 0054 
+
+  0x000000011b438154: ;   {metadata(method data for {method} {0x000000ff004f9d50} 'checkIndex' '(II)V' in 'java/lang/String')}
+  0x000000011b438154: 043e 8ed2 | 2420 a8f2 | 2400 c0f2 | 8854 40f9 | 0805 0091 | 8854 00f9 
+
+  0x000000011b43816c: ;   {oop(a 'jdk/internal/util/Preconditions$4'{0x000000791f0037b0})}
+  0x000000011b43816c: 04f6 86d2 | 04e0 a3f2 | 240f c0f2 | 0400 a052 | 1f00 046b | ab19 0054 | 1f00 026b | ca19 0054 
+  0x000000011b43818c: e403 00aa | 5f00 006b | c919 0054 | 0230 0011 | 2178 a238 | 211c 0012 | e23f 0032 | 2100 020a 
+  0x000000011b4381ac: 2100 020a | e073 00b9 | fd03 03aa | 0a00 0014 | e203 00aa | e073 00b9 | fd03 03aa 
+
+  0x000000011b4381c8: ; ImmutableOopMap {[104]=Oop }
+                      ;*invokestatic charAt {reexecute=0 rethrow=0 return_oop=0}
+                      ; - java.lang.String::charAt@21 (line 1845)
+                      ; - com.example.hot.Text::vowels@14 (line 17)
+                      ;   {static_call}
+  0x000000011b4381c8: 9eae d595 
+
+  0x000000011b4381cc: ;   {post_call_nop}
+  0x000000011b4381cc: 1f20 03d5 | 9fc0 80f2 | 1f00 80f2 | 023c 0012 | e103 02aa 
+
+  0x000000011b4381e0: ;   {metadata(method data for {method} {0x0000000141401c78} 'vowels' '(Ljava/lang/String;)I' in 'com/example/hot/Text')}
+  0x000000011b4381e0: 0200 84d2 | 0228 a8f2 | 2200 c0f2 | 4894 40f9 | 0805 0091 | 4894 00f9 
+
+  0x000000011b4381f8: ;   {metadata(method data for {method} {0x0000000141401d48} 'isVowel' '(C)Z' in 'com/example/hot/Text')}
+  0x000000011b4381f8: 0242 81d2 | 8220 a0f2 | e21f c0f2 | 4070 40b9 | 0008 0011 | 4070 00b9 | 004c 1f12 | 1f00 0071 
+  0x000000011b438218: 6016 0054 
+
+  0x000000011b43821c: ;   {oop("aeiou"{0x000000791f089fd8})}
+  0x000000011b43821c: 00fb 93d2 | 00e1 a3f2 | 200f c0f2 | e203 00aa 
+
+  0x000000011b43822c: ;   {metadata(method data for {method} {0x0000000141401d48} 'isVowel' '(C)Z' in 'com/example/hot/Text')}
+  0x000000011b43822c: 0342 81d2 | 8320 a0f2 | e31f c0f2 | 4200 40f9 | 42fc 6ad3 | 42d4 76d3 | 421c 60d2 | 0916 80d2 
+  0x000000011b43824c: 6868 69f8 | 1f01 02eb | 2002 0054 | 2941 0091 | 2841 03d1 | 68ff ffb5 | 0916 80d2 | 6868 69f8 
+  0x000000011b43826c: c800 00b4 | 2941 0091 | 2841 03d1 | 88ff ffb5 | 0915 80d2 | 0700 0014 | 6960 298b | e803 1faa 
+  0x000000011b43828c: 227d a8c8 | 1f01 1feb | edff ff17 | 2921 0091 | 6868 69f8 | 0805 0091 | 6868 29f8 | e203 01aa 
+  0x000000011b4382ac: e103 00aa 
+
+  0x000000011b4382b0: ; ImmutableOopMap {[104]=Oop }
+                      ;*invokevirtual indexOf {reexecute=0 rethrow=0 return_oop=0}
+                      ; - com.example.hot.Text::isVowel@3 (line 25)
+                      ; - com.example.hot.Text::vowels@17 (line 17)
+                      ;   {optimized virtual_call}
+  0x000000011b4382b0: 9c17 eb95 
+
+  0x000000011b4382b4: ;   {post_call_nop}
+  0x000000011b4382b4: 1f20 03d5 | 9fdd 80f2 | 1f20 80f2 | 1f00 0071 
+
+  0x000000011b4382c4: ;   {metadata(method data for {method} {0x0000000141401d48} 'isVowel' '(C)Z' in 'com/example/hot/Text')}
+  0x000000011b4382c4: 0042 81d2 | 8020 a0f2 | e01f c0f2 | 081b 80d2 | 091d 80d2 | 01b1 899a | 0268 61f8 | 4204 0091 
+  0x000000011b4382e4: 0268 21f8 | 2b01 0054 
+
+  0x000000011b4382ec: ;   {metadata(method data for {method} {0x0000000141401d48} 'isVowel' '(C)Z' in 'com/example/hot/Text')}
+  0x000000011b4382ec: 0042 81d2 | 8020 a0f2 | e01f c0f2 | 017c 40f9 | 2104 0091 | 017c 00f9 | e003 0032 | 0200 0014 
+  0x000000011b43830c: 0000 a052 | 0000 0012 | 1f00 0071 
+
+  0x000000011b438318: ;   {metadata(method data for {method} {0x0000000141401c78} 'vowels' '(Ljava/lang/String;)I' in 'com/example/hot/Text')}
+  0x000000011b438318: 0000 84d2 | 0028 a8f2 | 2000 c0f2 | 0829 80d2 | 0927 80d2 | 0111 899a | 0268 61f8 | 4204 0091 
+  0x000000011b438338: 0268 21f8 | 6100 0054 | e303 1daa | 0300 0014 | a007 0011 | e303 00aa | e073 40b9 | 0004 0011 
+  0x000000011b438358: ;   {metadata(method data for {method} {0x0000000141401c78} 'vowels' '(Ljava/lang/String;)I' in 'com/example/hot/Text')}
+  0x000000011b438358: 0100 84d2 | 0128 a8f2 | 2100 c0f2 | 2274 40b9 | 4208 0011 | 2274 00b9 | 4230 1f12 | 5f00 0071 
+  0x000000011b438378: 600c 0054 
+
+  0x000000011b43837c: ; ImmutableOopMap {[104]=Oop }
+                      ;*goto {reexecute=1 rethrow=0 return_oop=0}
+                      ; - (reexecute) com.example.hot.Text::vowels@29 (line 16)
+  0x000000011b43837c: 881b 40f9 
+
+  0x000000011b438380: ;   {poll}
+  0x000000011b438380: 1f01 40b9 
+
+  0x000000011b438384: ;   {metadata(method data for {method} {0x0000000141401c78} 'vowels' '(Ljava/lang/String;)I' in 'com/example/hot/Text')}
+  0x000000011b438384: 0100 84d2 | 0128 a8f2 | 2100 c0f2 | 22ac 40f9 | 4204 0091 | 22ac 00f9 | fd03 03aa | e303 1daa 
+  0x000000011b4383a4: fd37 40f9 | 62fe ff17 | fd03 03aa | e003 1daa | fd7b 48a9 | ff43 0291 
+
+  0x000000011b4383bc: ;   {poll_return}
+  0x000000011b4383bc: 8817 40f9 | ff63 28eb | 080b 0054 | c003 5fd6 
+
+  0x000000011b4383cc: ;   {metadata({method} {0x0000000141401c78} 'vowels' '(Ljava/lang/String;)I' in 'com/example/hot/Text')}
+  0x000000011b4383cc: 088f 83d2 | 0828 a8f2 | 2800 c0f2 | e807 00f9 | 0800 8092 | e803 00f9 
+
+  0x000000011b4383e4: ; ImmutableOopMap {rfp=Oop [104]=Oop }
+                      ;*synchronization entry
+                      ; - com.example.hot.Text::vowels@-1 (line 15)
+                      ;   {runtime_call counter_overflow_blob (C1 runtime)}
+  0x000000011b4383e4: b70a d995 | 50fe ff17 
+
+  0x000000011b4383ec: ; ImmutableOopMap {rfp=Oop [104]=Oop }
+                      ;*invokevirtual length {reexecute=0 rethrow=0 return_oop=0}
+                      ; - com.example.hot.Text::vowels@6 (line 16)
+                      ;   {runtime_call throw_null_pointer_exception_blob (C1 runtime)}
+  0x000000011b4383ec: e5fd d895 
+
+  0x000000011b4383f0: ;   {metadata({method} {0x000000ff00180ab0} 'length' '()I' in 'java/lang/String')}
+  0x000000011b4383f0: 0856 81d2 | 0803 a0f2 | e81f c0f2 | e807 00f9 | 0800 8092 | e803 00f9 
+
+  0x000000011b438408: ; ImmutableOopMap {rfp=Oop [104]=Oop }
+                      ;*synchronization entry
+                      ; - java.lang.String::length@-1 (line 1802)
+                      ; - com.example.hot.Text::vowels@6 (line 16)
+                      ;   {runtime_call counter_overflow_blob (C1 runtime)}
+  0x000000011b438408: ae0a d995 | 73fe ff17 
+
+  0x000000011b438410: ; ImmutableOopMap {rfp=Oop c_rarg1=Oop [104]=Oop }
+                      ;*arraylength {reexecute=0 rethrow=0 return_oop=0}
+                      ; - java.lang.String::length@4 (line 1802)
+                      ; - com.example.hot.Text::vowels@6 (line 16)
+                      ;   {runtime_call throw_null_pointer_exception_blob (C1 runtime)}
+  0x000000011b438410: dcfd d895 
+
+  0x000000011b438414: ;   {metadata({method} {0x000000ff004f99e0} 'coder' '()B' in 'java/lang/String')}
+  0x000000011b438414: 083c 93d2 | e809 a0f2 | e81f c0f2 | e807 00f9 | 0800 8092 | e803 00f9 
+
+  0x000000011b43842c: ; ImmutableOopMap {rfp=Oop c_rarg1=Oop [104]=Oop }
+                      ;*synchronization entry
+                      ; - java.lang.String::coder@-1 (line 5260)
+                      ; - java.lang.String::length@6 (line 1802)
+                      ; - com.example.hot.Text::vowels@6 (line 16)
+                      ;   {runtime_call counter_overflow_blob (C1 runtime)}
+  0x000000011b43842c: a50a d995 | 97fe ff17 
+
+  0x000000011b438434: ;   {metadata({method} {0x000000ff00180b08} 'charAt' '(I)C' in 'java/lang/String')}
+  0x000000011b438434: 0861 81d2 | 0803 a0f2 | e81f c0f2 | e807 00f9 | 0800 8092 | e803 00f9 
+
+  0x000000011b43844c: ; ImmutableOopMap {rfp=Oop c_rarg1=Oop [104]=Oop }
+                      ;*synchronization entry
+                      ; - java.lang.String::charAt@-1 (line 1842)
+                      ; - com.example.hot.Text::vowels@14 (line 17)
+                      ;   {runtime_call counter_overflow_blob (C1 runtime)}
+  0x000000011b43844c: 9d0a d995 | d4fe ff17 
+
+  0x000000011b438454: ;   {metadata({method} {0x000000ff004f8b18} 'isLatin1' '()Z' in 'java/lang/String')}
+  0x000000011b438454: 0863 91d2 | e809 a0f2 | e81f c0f2 | e807 00f9 | 0800 8092 | e803 00f9 
+
+  0x000000011b43846c: ; ImmutableOopMap {rfp=Oop c_rarg1=Oop [104]=Oop }
+                      ;*synchronization entry
+                      ; - java.lang.String::isLatin1@-1 (line 5268)
+                      ; - java.lang.String::charAt@1 (line 1842)
+                      ; - com.example.hot.Text::vowels@14 (line 17)
+                      ;   {runtime_call counter_overflow_blob (C1 runtime)}
+  0x000000011b43846c: 950a d995 | f5fe ff17 
+
+  0x000000011b438474: ;   {metadata({method} {0x000000ff0019af18} 'charAt' '([BI)C' in 'java/lang/StringLatin1')}
+  0x000000011b438474: 08e3 95d2 | 2803 a0f2 | e81f c0f2 | e807 00f9 | 0800 8092 | e803 00f9 
+
+  0x000000011b43848c: ; ImmutableOopMap {rfp=Oop c_rarg1=Oop [104]=Oop }
+                      ;*synchronization entry
+                      ; - java.lang.StringLatin1::charAt@-1 (line 58)
+                      ; - java.lang.String::charAt@12 (line 1843)
+                      ; - com.example.hot.Text::vowels@14 (line 17)
+                      ;   {runtime_call counter_overflow_blob (C1 runtime)}
+  0x000000011b43848c: 8d0a d995 | 22ff ff17 
+
+  0x000000011b438494: ;   {metadata({method} {0x000000ff004f9d50} 'checkIndex' '(II)V' in 'java/lang/String')}
+  0x000000011b438494: 08aa 93d2 | e809 a0f2 | e81f c0f2 | e807 00f9 | 0800 8092 | e803 00f9 
+
+  0x000000011b4384ac: ; ImmutableOopMap {rfp=Oop c_rarg1=Oop [104]=Oop }
+                      ;*synchronization entry
+                      ; - java.lang.String::checkIndex@-1 (line 5279)
+                      ; - java.lang.StringLatin1::charAt@3 (line 58)
+                      ; - java.lang.String::charAt@12 (line 1843)
+                      ; - com.example.hot.Text::vowels@14 (line 17)
+                      ;   {runtime_call counter_overflow_blob (C1 runtime)}
+  0x000000011b4384ac: 850a d995 | 29ff ff17 | 6803 8092 | e803 00f9 
+
+  0x000000011b4384bc: ; ImmutableOopMap {rfp=Oop c_rarg1=Oop [104]=Oop }
+                      ;*invokestatic checkIndex {reexecute=0 rethrow=0 return_oop=0}
+                      ; - java.lang.String::checkIndex@5 (line 5279)
+                      ; - java.lang.StringLatin1::charAt@3 (line 58)
+                      ; - java.lang.String::charAt@12 (line 1843)
+                      ; - com.example.hot.Text::vowels@14 (line 17)
+                      ;   {runtime_call deoptimize_blob (C1 runtime)}
+  0x000000011b4384bc: c106 d995 | 6803 8092 | e803 00f9 
+
+  0x000000011b4384c8: ; ImmutableOopMap {rfp=Oop c_rarg1=Oop [104]=Oop }
+                      ;*invokestatic checkIndex {reexecute=0 rethrow=0 return_oop=0}
+                      ; - java.lang.String::checkIndex@5 (line 5279)
+                      ; - java.lang.StringLatin1::charAt@3 (line 58)
+                      ; - java.lang.String::charAt@12 (line 1843)
+                      ; - com.example.hot.Text::vowels@14 (line 17)
+                      ;   {runtime_call deoptimize_blob (C1 runtime)}
+  0x000000011b4384c8: be06 d995 | e803 00aa | e903 01aa 
+
+  0x000000011b4384d4: ;   {runtime_call throw_range_check_failed_blob (C1 runtime)}
+  0x000000011b4384d4: 1ee0 8ed2 | fe54 a4f2 | 3e00 c0f2 
+
+  0x000000011b4384e0: ; ImmutableOopMap {rfp=Oop c_rarg1=Oop [104]=Oop }
+                      ;*baload {reexecute=0 rethrow=0 return_oop=0}
+                      ; - java.lang.StringLatin1::charAt@8 (line 59)
+                      ; - java.lang.String::charAt@12 (line 1843)
+                      ; - com.example.hot.Text::vowels@14 (line 17)
+  0x000000011b4384e0: c003 3fd6 
+
+  0x000000011b4384e4: ;   {metadata({method} {0x0000000141401d48} 'isVowel' '(C)Z' in 'com/example/hot/Text')}
+  0x000000011b4384e4: 08a9 83d2 | 0828 a8f2 | 2800 c0f2 | e807 00f9 | 0800 8092 | e803 00f9 
+
+  0x000000011b4384fc: ; ImmutableOopMap {[104]=Oop }
+                      ;*synchronization entry
+                      ; - com.example.hot.Text::isVowel@-1 (line 25)
+                      ; - com.example.hot.Text::vowels@17 (line 17)
+                      ;   {runtime_call counter_overflow_blob (C1 runtime)}
+  0x000000011b4384fc: 710a d995 | 47ff ff17 
+
+  0x000000011b438504: ;   {metadata({method} {0x0000000141401c78} 'vowels' '(Ljava/lang/String;)I' in 'com/example/hot/Text')}
+  0x000000011b438504: 088f 83d2 | 0828 a8f2 | 2800 c0f2 | e807 00f9 | a803 80d2 | e803 00f9 
+
+  0x000000011b43851c: ; ImmutableOopMap {[104]=Oop }
+                      ;*goto {reexecute=1 rethrow=0 return_oop=0}
+                      ; - (reexecute) com.example.hot.Text::vowels@29 (line 16)
+                      ;   {runtime_call counter_overflow_blob (C1 runtime)}
+  0x000000011b43851c: 690a d995 | 97ff ff17 
+
+  0x000000011b438524: ;   {internal_word}
+  0x000000011b438524: c8f4 ff10 | 884f 02f9 
+
+  0x000000011b43852c: ;   {runtime_call polling_page_return_handler_blob (shared runtime)}
+  0x000000011b43852c: 65b2 d515 | 8083 42f9 | 9f83 02f9 | 9f87 02f9 | fd7b 48a9 | ff43 0291 
+
+  0x000000011b438544: ;   {runtime_call unwind_exception_blob (C1 runtime)}
+  0x000000011b438544: affb d815 
+[Stub Code]
+  0x000000011b438548: ;   {static_stub}
+  0x000000011b438548: df3f 03d5 
+
+  0x000000011b43854c: ;   {metadata(nullptr)}
+  0x000000011b43854c: 0c00 80d2 | 0c00 a0f2 | 0c00 c0f2 | 0800 80d2 | 0800 a0f2 | 0800 c0f2 | 0001 1fd6 
+
+  0x000000011b438568: ;   {trampoline_stub}
+  0x000000011b438568: 4800 0058 | 0001 1fd6 | 403c 9a22 | 0100 0000 
+
+  0x000000011b438578: ;   {trampoline_stub}
+  0x000000011b438578: 4800 0058 | 0001 1fd6 | 20e1 ef22 | 0100 0000 
+
+  0x000000011b438588: ;   {static_stub}
+  0x000000011b438588: df3f 03d5 
+
+  0x000000011b43858c: ;   {metadata(nullptr)}
+  0x000000011b43858c: 0c00 80d2 | 0c00 a0f2 | 0c00 c0f2 | 0800 80d2 | 0800 a0f2 | 0800 c0f2 | 0001 1fd6 
+[Exception Handler]
+  0x000000011b4385a8: ;   {runtime_call handle_exception_from_callee_blob (C1 runtime)}
+  0x000000011b4385a8: a602 d995 
+
+  0x000000011b4385ac: ;   {external_word}
+  0x000000011b4385ac: 40a5 83d2 | 6043 a2f2 | 2000 c0f2 | c1d5 bbd4 
+
+  0x000000011b4385bc: ;   {runtime_call DeoptimizationBlob}
+  0x000000011b4385bc: c1b2 d595 
+[Deopt Handler Entry Point]
+  0x000000011b4385c0: ffff ff17 | 0000 0000 
+[/MachCode]
+
+============================= C2-compiled nmethod ==============================
+----------------------------------- Assembly -----------------------------------
+
+Compiled method (c2) 73   60 %     4       com.example.hot.Text::vowels @ 4 (34 bytes)
+ total in heap  [0x0000000122f00bc8,0x0000000122f00f48] = 896
+ main code      [0x0000000122f00cc0,0x0000000122f00f28] = 616
+ stub code      [0x0000000122f00f28,0x0000000122f00f30] = 8
+ oops           [0x0000000122f00f30,0x0000000122f00f48] = 24
+ mutable data [0x00000074a2c05740,0x00000074a2c057e8] = 168
+ relocation     [0x00000074a2c05740,0x00000074a2c05778] = 56
+ metadata       [0x00000074a2c05778,0x00000074a2c057e8] = 112
+ immutable data [0x00000074a312cc80,0x00000074a312cda4] = 292
+ dependencies   [0x00000074a312cc80,0x00000074a312cca0] = 32
+ nul chk table  [0x00000074a312cca0,0x00000074a312ccb0] = 16
+ scopes pcs     [0x00000074a312ccb0,0x00000074a312cd30] = 128
+ scopes data    [0x00000074a312cd30,0x00000074a312cda0] = 112
+
+[Constant Pool (empty)]
+
+
+Loading hsdis library failed, undisassembled code is shown in MachCode section
+[MachCode]
+[Verified Entry Point]
+  # {method} {0x0000000141401c78} 'vowels' '(Ljava/lang/String;)I' in 'com/example/hot/Text'
+  0x0000000122f00cc0: 0000 20d4 | 1f20 03d5 | 1f20 03d5 | 1f20 03d5 | e953 40d1 | 3f01 00f9 | ff03 01d1 | fd7b 03a9 
+  0x0000000122f00ce0: 2812 0018 | 8923 40b9 | 1f01 09eb | 2111 0054 | 3508 40f9 | 3308 40b9 | 3400 40b9 | e003 01aa 
+  0x0000000122f00d00: c900 0010 | 89ff 01f9 
+
+  0x0000000122f00d08: ;   {runtime_call SharedRuntime::OSR_migration_end(long*)}
+  0x0000000122f00d08: 888c 95d2 | a83e a2f2 | 2800 c0f2 | 0001 3fd6 
+
+  0x0000000122f00d18: ;   {post_call_nop}
+  0x0000000122f00d18: 1f20 03d5 | 1f00 80f2 | 1f00 80f2 | 550c 00b4 | aa06 40b9 | 4a7d 0a53 
+
+  0x0000000122f00d30: ;   {metadata('java/lang/String')}
+  0x0000000122f00d30: 0c00 a0d2 | 4cc0 80f2 | 5f01 0c6b | 810c 0054 | bd12 40b9 | 6a0f 1d8b 
+
+  0x0000000122f00d48: ; implicit exception: dispatches to 0x0000000122f00eb0
+  0x0000000122f00d48: 4e09 40b9 | ac32 c039 | cc0c 0035 
+
+  0x0000000122f00d54: ;   {oop([B{0x000000791f80c9e8})}
+  0x0000000122f00d54: 0b3d 99d2 | 0bf0 a3f2 | 2b0f c0f2 | c429 cc1a | 6531 0091 | 3200 0014 | 1f20 03d5 | 4dc1 2c8b 
+  0x0000000122f00d74: 9405 0011 | a331 4039 | a200 8052 | e103 05aa | 6204 00b4 | 5f20 00f1 | 2b03 0054 | 6320 03aa 
+  0x0000000122f00d94: 6340 03aa | 6380 03aa | 4220 00d1 | e903 02aa | 2160 228b | e203 02cb | ecc3 00b2 | 2868 62f8 
+  0x0000000122f00db4: 6800 08ca | 1101 0ccb | 0fd9 00b2 | 3102 2fea | e100 0054 | 4220 00b1 | 2bff ff54 | 5f20 00f1 
+  0x0000000122f00dd4: 0200 80d2 | cbfe ff54 | 0d00 0014 | 310e c0da | 3112 c0da | 420c 518b | 0b00 0014 | e903 02aa 
+  0x0000000122f00df4: 2160 228b | e203 02cb | 2868 6238 | 7f00 08eb | a000 0054 | 4204 00b1 | 8bff ff54 | 0000 8092 
+  0x0000000122f00e14: 0200 0014 | 2001 028b | 7006 0011 | 1f00 0071 | 8d1b 40f9 
+
+  0x0000000122f00e28: ; ImmutableOopMap {r10=Oop r11=Oop c_rarg5=Derived_oop_r11 rdispatch=Oop rfp=NarrowOop }
+                      ;*goto {reexecute=1 rethrow=0 return_oop=0}
+                      ; - (reexecute) com.example.hot.Text::vowels@29 (line 16)
+  0x0000000122f00e28: 73b2 901a 
+
+  0x0000000122f00e2c: ;   {poll}
+  0x0000000122f00e2c: bf01 40b9 | 9f02 046b | ca01 0054 | 9f02 0e6b | 6202 0054 | ec03 142a | 9f01 0e6b | 43f9 ff54 
+  0x0000000122f00e4c: 6103 8012 | f503 00f9 | f353 0129 | ec13 00b9 
+
+  0x0000000122f00e5c: ; ImmutableOopMap {rfp=NarrowOop [0]=Oop }
+                      ;*baload {reexecute=0 rethrow=0 return_oop=0}
+                      ; - java.lang.StringLatin1::charAt@8 (line 59)
+                      ; - java.lang.String::charAt@12 (line 1843)
+                      ; - com.example.hot.Text::vowels@14 (line 17)
+                      ;   {runtime_call UncommonTrapBlob}
+  0x0000000122f00e5c: 39ef ed97 
+
+  0x0000000122f00e60: ;   {post_call_nop}
+  0x0000000122f00e60: 1f20 03d5 | 1f53 80f2 | 1f20 80f2 | e003 132a | fd7b 43a9 | ff03 0191 
+
+  0x0000000122f00e78: ;   {poll_return}
+  0x0000000122f00e78: 8817 40f9 | ff63 28eb | 2804 0054 | c003 5fd6 | 6103 8012 | f503 00f9 | f30b 00b9 | f453 0229 
+  0x0000000122f00e98: ee1b 00b9 
+
+  0x0000000122f00e9c: ; ImmutableOopMap {rfp=NarrowOop [0]=Oop }
+                      ;*invokestatic checkIndex {reexecute=0 rethrow=0 return_oop=0}
+                      ; - java.lang.String::checkIndex@5 (line 5279)
+                      ; - java.lang.StringLatin1::charAt@3 (line 58)
+                      ; - java.lang.String::charAt@12 (line 1843)
+                      ; - com.example.hot.Text::vowels@14 (line 17)
+                      ;   {runtime_call UncommonTrapBlob}
+  0x0000000122f00e9c: 29ef ed97 
+
+  0x0000000122f00ea0: ;   {post_call_nop}
+  0x0000000122f00ea0: 1f20 03d5 | 1f5b 80f2 | 1f40 80f2 | f503 1faa | 2112 8012 | fd03 15aa | f353 0029 
+
+  0x0000000122f00ebc: ; ImmutableOopMap {rfp=Oop }
+                      ;*iload_2 {reexecute=0 rethrow=0 return_oop=0}
+                      ; - com.example.hot.Text::vowels@4 (line 16)
+                      ;   {runtime_call UncommonTrapBlob}
+  0x0000000122f00ebc: 21ef ed97 
+
+  0x0000000122f00ec0: ;   {post_call_nop}
+  0x0000000122f00ec0: 1f20 03d5 | 1f5f 80f2 | 1f60 80f2 | 410f 8012 | fd03 15aa | f353 0029 
+
+  0x0000000122f00ed8: ; ImmutableOopMap {rfp=Oop }
+                      ;*iload_2 {reexecute=0 rethrow=0 return_oop=0}
+                      ; - com.example.hot.Text::vowels@4 (line 16)
+                      ;   {runtime_call UncommonTrapBlob}
+  0x0000000122f00ed8: 1aef ed97 
+
+  0x0000000122f00edc: ;   {post_call_nop}
+  0x0000000122f00edc: 1f20 03d5 | 9f62 80f2 | 1f80 80f2 | 2108 8012 | fd03 15aa | f353 0029 
+
+  0x0000000122f00ef4: ; ImmutableOopMap {rfp=Oop }
+                      ;*iload_2 {reexecute=0 rethrow=0 return_oop=0}
+                      ; - com.example.hot.Text::vowels@4 (line 16)
+                      ;   {runtime_call UncommonTrapBlob}
+  0x0000000122f00ef4: 13ef ed97 
+
+  0x0000000122f00ef8: ;   {post_call_nop}
+  0x0000000122f00ef8: 1f20 03d5 | 1f66 80f2 | 1fa0 80f2 
+
+  0x0000000122f00f04: ;   {internal_word}
+  0x0000000122f00f04: a8fb ff10 | 884f 02f9 
+
+  0x0000000122f00f0c: ;   {runtime_call polling_page_return_handler_blob (shared runtime)}
+  0x0000000122f00f0c: ed8f ea17 
+
+  0x0000000122f00f10: ;   {runtime_call Stub::method_entry_barrier_stub (stub gen)}
+  0x0000000122f00f10: 08b8 98d2 | 4853 a4f2 | 2800 c0f2 | 0001 3fd6 | 74ff ff17 
+
+  0x0000000122f00f24: ;   {entry_guard}
+  0x0000000122f00f24: 0100 0000 
+[Stub Code]
+  0x0000000122f00f28: ;   {runtime_call DeoptimizationBlob}
+  0x0000000122f00f28: 6690 ea97 
+[Deopt Handler Entry Point]
+  0x0000000122f00f2c: ffff ff17 
+[/MachCode]
+
+============================= C2-compiled nmethod ==============================
+----------------------------------- Assembly -----------------------------------
+
+Compiled method (c2) 77   61       4       com.example.hot.Text::vowels (34 bytes)
+ total in heap  [0x0000000122f00f88,0x0000000122f01288] = 768
+ main code      [0x0000000122f01080,0x0000000122f01270] = 496
+ stub code      [0x0000000122f01270,0x0000000122f01278] = 8
+ oops           [0x0000000122f01278,0x0000000122f01288] = 16
+ mutable data [0x00000074a30073e0,0x00000074a3007470] = 144
+ relocation     [0x00000074a30073e0,0x00000074a3007408] = 40
+ metadata       [0x00000074a3007408,0x00000074a3007470] = 104
+ immutable data [0x00000074a30fac00,0x00000074a30face4] = 228
+ dependencies   [0x00000074a30fac00,0x00000074a30fac20] = 32
+ nul chk table  [0x00000074a30fac20,0x00000074a30fac38] = 24
+ scopes pcs     [0x00000074a30fac38,0x00000074a30fac98] = 96
+ scopes data    [0x00000074a30fac98,0x00000074a30face0] = 72
+
+[Constant Pool (empty)]
+
+
+Loading hsdis library failed, undisassembled code is shown in MachCode section
+[MachCode]
+[Verified Entry Point]
+  # {method} {0x0000000141401c78} 'vowels' '(Ljava/lang/String;)I' in 'com/example/hot/Text'
+  # parm0:    c_rarg1:c_rarg1 
+                        = 'java/lang/String'
+  #           [sp+0x30]  (sp of caller)
+  0x0000000122f01080: e953 40d1 | 3f01 00f9 | ffc3 00d1 | fd7b 02a9 | c80e 0018 | 8923 40b9 | 1f01 09eb | c10d 0054 
+  0x0000000122f010a0: e703 01aa 
+
+  0x0000000122f010a4: ; implicit exception: dispatches to 0x0000000122f01220
+  0x0000000122f010a4: 2a10 40b9 | 640f 0a8b 
+
+  0x0000000122f010ac: ; implicit exception: dispatches to 0x0000000122f01234
+  0x0000000122f010ac: 8b08 40b9 | 2a30 c039 | 7129 ca1a | e503 1f2a | 3f02 0071 | ed09 0054 | 0a0a 0035 | 2a06 0051 
+  0x0000000122f010cc: cb09 0034 | 5f01 0b6b | 8209 0054 
+
+  0x0000000122f010d8: ;   {oop([B{0x000000791f80c9e8})}
+  0x0000000122f010d8: 0d3d 99d2 | 0df0 a3f2 | 2d0f c0f2 | 067d 8052 | b331 0091 | eb03 1f2a | 3f02 056b | 2a02 054b 
+  0x0000000122f010f8: eab3 8a1a | 5fa1 0f71 | ca80 8a1a | 4c01 050b | 1f20 03d5 | 1f20 03d5 | 8ac0 258b | 4331 4039 
+  0x0000000122f01118: a200 8052 | e103 13aa | 6204 00b4 | 5f20 00f1 | 2b03 0054 | 6320 03aa | 6340 03aa | 6380 03aa 
+  0x0000000122f01138: 4220 00d1 | e903 02aa | 2160 228b | e203 02cb | efc3 00b2 | 2868 62f8 | 6800 08ca | 1001 0fcb 
+  0x0000000122f01158: 0ed9 00b2 | 1002 2eea | e100 0054 | 4220 00b1 | 2bff ff54 | 5f20 00f1 | 0200 80d2 | cbfe ff54 
+  0x0000000122f01178: 0d00 0014 | 100e c0da | 1012 c0da | 420c 508b | 0b00 0014 | e903 02aa | 2160 228b | e203 02cb 
+  0x0000000122f01198: 2868 6238 | 7f00 08eb | a000 0054 | 4204 00b1 | 8bff ff54 | 0000 8092 | 0200 0014 | 2001 028b 
+  0x0000000122f011b8: 6a05 0011 | 1f00 0071 | a504 0011 | 6bb1 8a1a | bf00 0c6b | 2bfa ff54 
+
+  0x0000000122f011d0: ; ImmutableOopMap {r13=Oop r19=Derived_oop_r13 c_rarg4=Oop c_rarg7=Oop }
+                      ;*goto {reexecute=1 rethrow=0 return_oop=0}
+                      ; - (reexecute) com.example.hot.Text::vowels@29 (line 16)
+  0x0000000122f011d0: 8e1b 40f9 
+
+  0x0000000122f011d4: ;   {poll}
+  0x0000000122f011d4: df01 40b9 | bf00 116b | abf8 ff54 | e003 0b2a | fd7b 42a9 | ffc3 0091 
+
+  0x0000000122f011ec: ;   {poll_return}
+  0x0000000122f011ec: 8817 40f9 | ff63 28eb | a802 0054 | c003 5fd6 | eb03 1f2a | f8ff ff17 | 2112 8012 | fd03 07aa 
+  0x0000000122f0120c: f103 00b9 
+
+  0x0000000122f01210: ; ImmutableOopMap {rfp=Oop }
+                      ;*if_icmpge {reexecute=1 rethrow=0 return_oop=0}
+                      ; - (reexecute) com.example.hot.Text::vowels@9 (line 16)
+                      ;   {runtime_call UncommonTrapBlob}
+  0x0000000122f01210: 4cee ed97 
+
+  0x0000000122f01214: ;   {post_call_nop}
+  0x0000000122f01214: 1f20 03d5 | 9f51 80f2 | 1f20 80f2 | 2101 8012 
+
+  0x0000000122f01224: ; ImmutableOopMap {}
+                      ;*invokevirtual length {reexecute=0 rethrow=0 return_oop=0}
+                      ; - com.example.hot.Text::vowels@6 (line 16)
+                      ;   {runtime_call UncommonTrapBlob}
+  0x0000000122f01224: 47ee ed97 
+
+  0x0000000122f01228: ;   {post_call_nop}
+  0x0000000122f01228: 1f20 03d5 | 1f54 80f2 | 1f40 80f2 | 2101 8012 
+
+  0x0000000122f01238: ; ImmutableOopMap {}
+                      ;*arraylength {reexecute=0 rethrow=0 return_oop=0}
+                      ; - java.lang.String::length@4 (line 1802)
+                      ; - com.example.hot.Text::vowels@6 (line 16)
+                      ;   {runtime_call UncommonTrapBlob}
+  0x0000000122f01238: 42ee ed97 
+
+  0x0000000122f0123c: ;   {post_call_nop}
+  0x0000000122f0123c: 1f20 03d5 | 9f56 80f2 | 1f60 80f2 
+
+  0x0000000122f01248: ;   {internal_word}
+  0x0000000122f01248: 28fd ff10 | 884f 02f9 
+
+  0x0000000122f01250: ;   {runtime_call polling_page_return_handler_blob (shared runtime)}
+  0x0000000122f01250: 1c8f ea17 
+
+  0x0000000122f01254: ;   {runtime_call Stub::method_entry_barrier_stub (stub gen)}
+  0x0000000122f01254: 08b8 98d2 | 4853 a4f2 | 2800 c0f2 | 0001 3fd6 | 8fff ff17 
+
+  0x0000000122f01268: ;   {entry_guard}
+  0x0000000122f01268: 0100 0000 | 0000 0000 
+[Stub Code]
+  0x0000000122f01270: ;   {runtime_call DeoptimizationBlob}
+  0x0000000122f01270: 948f ea97 
+[Deopt Handler Entry Point]
+  0x0000000122f01274: ffff ff17 
+[/MachCode]

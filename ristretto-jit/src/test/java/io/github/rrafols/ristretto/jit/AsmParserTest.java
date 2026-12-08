@@ -37,6 +37,34 @@ class AsmParserTest {
     assertThat(c.lines()).anyMatch(l -> l.kind().equals("trap"));
   }
 
+  /**
+   * The same from JDK 27 (whose headers list more sections: mutable and immutable data): Text.vowels
+   * by C1, then C2 with OSR at bci 4, then C2.
+   */
+  @Test
+  void readsAbstractDisassemblyFromJdk27() throws Exception {
+    String text;
+    try (InputStream in = getClass().getResourceAsStream("print-assembly-aarch64-jdk27.txt")) {
+      text = new String(in.readAllBytes(), StandardCharsets.UTF_8);
+    }
+    assertThat(AsmParser.usedHsdis(text)).isFalse();
+    List<AsmParser.Parsed> parsed = AsmParser.parse(text);
+    assertThat(parsed).extracting(p -> p.code().compiler()).containsExactly("c1", "c2", "c2");
+    assertThat(parsed).extracting(p -> p.code().osrBci()).containsExactly(-1, 4, -1);
+    assertThat(parsed).extracting(AsmParser.Parsed::observedId)
+        .containsOnly("com/example/hot/Text#vowels(Ljava/lang/String;)I");
+    Compiled c = parsed.get(1).code();
+    assertThat(c.level()).isEqualTo(4);
+    assertThat(c.bytecodeSize()).isEqualTo(34);
+    assertThat(c.codeSize()).isEqualTo(616);
+    assertThat(c.uncommonTraps()).isEqualTo(5);
+    assertThat(c.polls()).isEqualTo(2);
+    assertThat(c.implicitChecks()).isEqualTo(1);
+    assertThat(c.inlined()).contains("StringLatin1.charAt", "String.charAt", "String.checkIndex")
+        .doesNotContain("Text.vowels");
+    assertThat(c.lines()).anyMatch(l -> l.kind().equals("trap"));
+  }
+
   /** hsdis output: comments follow the instruction they describe. */
   @Test
   void readsHsdisOutput() {

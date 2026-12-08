@@ -90,7 +90,7 @@ First version done: `--jit-asm N` prints the N busiest methods in each version (
 - [ ] hsdis: detect an installed copy, and download a published per-OS/arch build if that decision goes through. Never bundle binutils-based (GPL) builds.
 - [x] Two-phase capture: profile first (JFR), then `CompileCommand=print` for the top N methods only.
 - [x] PrintAssembly parser: compiled methods, entry points, notes per address, inline-scope chains (bci and line), calls, traps, polls. Tolerant: unknown lines are skipped.
-- [ ] Test fixtures with captured output from JDK 21 and 25 on x86_64 and aarch64, with hsdis (one aarch64 JDK 21 fixture without hsdis so far).
+- [ ] Test fixtures with captured output on x86_64, and with hsdis (aarch64 JDK 21 and JDK 27 fixtures without hsdis so far; a report with JDK 21 and 27 side by side was checked by hand).
 - [x] Translate names from the optimized jar back through the mapping (ambiguous renamed overloads are named by all their candidates).
 - [ ] Method page with three synchronized columns, **Java → bytecode → machine code**: clicking a bytecode instruction highlights its machine instructions and the reverse. Toggles for original/optimized, architecture and compiler.
 - [ ] Legend and highlighting: calls, implicit null checks, bounds checks, safepoint polls, allocation fast paths, GC barriers, vectorized (SIMD) loops, deoptimization traps.
