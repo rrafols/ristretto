@@ -171,7 +171,7 @@ ristretto retrace map.txt crash.txt
 java -jar app-min.jar 2>&1 | ristretto retrace map.txt
 ```
 
-Inlined code keeps line numbers of its own (except with `--level size`, which drops all line numbers), and the mapping records which inlined methods each of them stands for, as ProGuard and R8 do. A frame in inlined code becomes one frame per inlined method again, with the original lines. Other ProGuard/R8 retrace tools read the same mapping.
+Inlined code keeps line numbers of its own (except with `--level size`, which drops all line numbers), and the mapping records which inlined methods each of them stands for, as ProGuard and R8 do. A frame in inlined code becomes one frame per inlined method again, with the original lines. Other ProGuard/R8 retrace tools read the same mapping. Getters, setters, constant and empty methods are replaced in place without new lines: a call on null fails at the caller's line before and after, though the NullPointerException's message names the field rather than the method.
 
 ### From Java
 

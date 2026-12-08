@@ -95,4 +95,91 @@ class RetraceIT {
     String retraced = Retrace.read(r.mappingFile()).retrace(optimized);
     assertThat(retraced).isEqualTo(original);
   }
+
+  private static final Map<String, String> TRIVIAL = Map.of(
+      "p/Main.java", """
+          package p;
+
+          public class Main {
+            public static void main(String[] args) {
+              Item item = args.length > 5 ? new Item() : null;
+              try {
+                System.out.println(item.getStock());
+              } catch (NullPointerException e) {
+                print(e);
+              }
+              try {
+                item.setStock(3);
+              } catch (NullPointerException e) {
+                print(e);
+              }
+              try {
+                System.out.println(item.limit());
+              } catch (NullPointerException e) {
+                print(e);
+              }
+              try {
+                item.touch();
+              } catch (NullPointerException e) {
+                print(e);
+              }
+            }
+
+            static void print(Throwable e) {
+              for (StackTraceElement f : e.getStackTrace()) {
+                System.out.println("\\tat " + f);
+              }
+            }
+          }
+          """,
+      "p/Item.java", """
+          package p;
+
+          final class Item {
+            int stock;
+
+            int getStock() {
+              return stock;
+            }
+
+            void setStock(int s) {
+              stock = s;
+            }
+
+            int limit() {
+              return 10;
+            }
+
+            void touch() {
+            }
+          }
+          """);
+
+  /**
+   * Getters, setters, constant and empty methods are replaced without new lines: what they can
+   * throw is a NullPointerException for a null receiver, which the JVM throws in the caller, at
+   * the call's line, before and after.
+   */
+  @ParameterizedTest
+  @CsvSource({"true", "false"})
+  void trivialCallsOnNullThrowAtTheSameFrames(boolean obfuscate, @TempDir Path dir) throws Exception {
+    Path in = TestJar.create().classes(TestCompiler.compile(TRIVIAL)).mainClass("p.Main").write(dir.resolve("in.jar"));
+    RunResult r = Ristretto.run(RistrettoOptions.create()
+        .input(in)
+        .rule("-keep class p.Main { public static void main(java.lang.String[]); }")
+        .output(dir.resolve("out.jar"))
+        .mapping(dir.resolve("mapping.txt"))
+        .level(OptimizationLevel.BALANCED)
+        .obfuscate(obfuscate));
+    assertThat(r.reportInput().journal().events())
+        .filteredOn(e -> e.kind() == EventKind.INLINED && e.pass().equals("inline-trivial"))
+        .extracting(e -> e.summary())
+        .contains("Inlined 4 trivial calls");
+
+    String original = JavaProcess.runJar(in).stdout();
+    String optimized = JavaProcess.runJar(r.output()).stdout();
+    assertThat(original).contains("at p.Main.main(Main.java:7)", "at p.Main.main(Main.java:12)",
+        "at p.Main.main(Main.java:17)", "at p.Main.main(Main.java:22)");
+    assertThat(Retrace.read(r.mappingFile()).retrace(optimized)).isEqualTo(original);
+  }
 }

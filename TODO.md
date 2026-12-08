@@ -120,7 +120,7 @@ First version done: `--jit-asm N` prints the N busiest methods in each version (
 - [ ] Peephole: track single-use locals per definition (liveness) rather than per slot, so locals can be shared between inlined bodies.
 - [ ] Class merging; removing unused arguments; propagating constants through fields.
 - [x] Line-number mapping for inlined code (as R8 does): inlined bodies get new line numbers, the mapping writes their inline frames, and `ristretto retrace` restores the original trace (`RetraceIT`). Costs about 1% at `--level balanced` (kitchen-sink: +160 B).
-- [ ] Inline frames for `inline-trivial` too (a getter replaced by `getfield` still reports a null receiver at the caller's line).
+- [x] Inline frames for `inline-trivial`: not needed. A getter, setter, constant or empty method called on null throws in the caller, at the call's line, and so does its replacement; static calls that could run a class initializer are not inlined. `RetraceIT` checks the frames are the same; only the NullPointerException's message changes (it names the field instead of the method).
 - [x] Each class's source file name in the mapping when it is not the default (R8's `sourceFile` metadata), so retrace names Kotlin files and files with several classes right. Classes removed after inlining are not in the mapping: their file is still guessed from the class name.
 - [x] Maven plugin (`ristretto-maven-plugin`, goal `optimize`).
 - [ ] Gradle plugin on top of `ristretto-core`.
