@@ -231,7 +231,7 @@ public final class RistrettoCli implements Callable<Integer> {
             out.printf(Locale.ROOT, "Runtime  %s: %d ms → %d ms (median of %d)%s%n", rc.runtime().version(),
                 rc.original().timing().median(), rc.optimized().timing().median(),
                 rc.original().timing().millis().size(),
-                rc.withinNoise() ? ", within noise" : String.format(Locale.ROOT, ", %+.0f%%", rc.timingChange() * 100));
+                rc.forcedCompilation() ? ", -Xcomp: measures compiling" : rc.withinNoise() ? ", within noise" : String.format(Locale.ROOT, ", %+.0f%%", rc.timingChange() * 100));
           }
         }
       }

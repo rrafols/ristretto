@@ -137,6 +137,10 @@ public final class JitAnalysis {
 
   // ---------------------------------------------------------------- compare
 
+  /** Findings that forced compilation ({@code -Xcomp}) makes meaningless. */
+  private static final Set<String> FORCED_NOISE = Set.of(
+      "jit.slower", "jit.faster", "jit.lost-c2", "jit.new-deopt", "jit.inlining-lost", "jit.no-c2");
+
   public static JitReport.RuntimeComparison compare(
       JavaRuntime runtime,
       JitRecording original,
@@ -286,6 +290,16 @@ public final class JitAnalysis {
         .thenComparing(MethodComparison::method));
     if (methods.size() > MAX_METHODS) {
       methods = new ArrayList<>(methods.subList(0, MAX_METHODS));
+    }
+    if (original.environment() != null && original.environment().forcedCompilation()) {
+      // Under -Xcomp, timings, deoptimizations and C2's inlining (without a profile, often before
+      // the callee's class is loaded) say nothing about the optimized program.
+      findings.removeIf(f -> FORCED_NOISE.contains(f.code()));
+      findings.add(new Finding("info", "jit.forced", "Every method was compiled on its first call (-Xcomp)",
+          "Use these runs to see how the bytecode is translated into machine code. They do not"
+              + " show speed: the timings mostly measure compiling the whole program and the JDK,"
+              + " and C2 compiled without a profile (no warm-up), so its code, inlining and"
+              + " deoptimizations differ from a real run's. Compare speed without -Xcomp.", null));
     }
     findings.sort(Comparator.comparingInt(f -> List.of("high", "medium", "low", "info").indexOf(f.severity())));
     return new JitReport.RuntimeComparison(runtime, original.environment(), originalSummary,

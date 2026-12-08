@@ -37,7 +37,13 @@ public record JitRecording(
       boolean tieredCompilation,
       boolean jvmciCompiler,
       int compilerThreads,
-      String jvmArguments) {}
+      String jvmArguments) {
+
+    /** Every method compiled on its first call ({@code -Xcomp}): no profile, no warm-up. */
+    public boolean forcedCompilation() {
+      return jvmArguments != null && java.util.Arrays.asList(jvmArguments.split("\\s+")).contains("-Xcomp");
+    }
+  }
 
   /**
    * One compilation.

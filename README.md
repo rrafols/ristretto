@@ -229,6 +229,15 @@ Ristretto runs the original and the optimized program with the same arguments: t
 
 With `--jit-asm N` (3 by default) Ristretto also runs each version once more with `-XX:CompileCommand=print` for the N busiest methods. The page then compares their machine code: size, Java calls left, methods the JIT inlined, uncommon traps, safepoint polls, implicit checks and runtime calls, with both listings. These come from HotSpot's own annotations, so they are exact without a disassembler; with [hsdis](https://github.com/openjdk/jdk/tree/master/src/utils/hsdis) installed in the JDK the listings show instructions instead of raw bytes. The numbers hold for the environment shown next to them (JVM, CPU, GC, flags).
 
+A short program never gets hot enough for the JIT to compile its own methods; the page then says so. To see the machine code anyway, force compilation of every method on its first call, straight with C2, and print more methods:
+
+```
+ristretto --in app.jar --out app-min.jar --report report/ --jit --jit-asm 20 \
+  --jit-jvm-arg=-Xcomp --jit-jvm-arg=-XX:-TieredCompilation
+```
+
+This shows how the bytecode is translated, not how fast it runs: the timings then mostly measure compiling the program and the JDK, and C2 compiles without a profile, so the page leaves out the speed, deoptimization and inlining findings. With `examples/run.sh`, `FORCE_JIT=1` does the same.
+
 ## Building and testing
 
 ```bash

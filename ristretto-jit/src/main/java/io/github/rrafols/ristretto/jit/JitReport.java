@@ -133,6 +133,11 @@ public record JitReport(String mainClass, Workload workload, List<RuntimeCompari
           findings, methods, inlining, originalTimeline, optimizedTimeline, problem, null);
     }
 
+    /** The runs used {@code -Xcomp}: timings measure compiling, not running. */
+    public boolean forcedCompilation() {
+      return environment != null && environment.forcedCompilation();
+    }
+
     public RuntimeComparison withMachineCode(MachineCode code) {
       return new RuntimeComparison(runtime, environment, original, optimized, outputsMatch,
           timingChange, withinNoise, findings, methods, inlining, originalTimeline,

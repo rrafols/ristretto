@@ -273,7 +273,7 @@ public final class OptimizeMojo extends AbstractMojo {
         } else {
           getLog().info(String.format(Locale.ROOT, "Runtime %s: %d ms → %d ms%s", rc.runtime().version(),
               rc.original().timing().median(), rc.optimized().timing().median(),
-              rc.withinNoise() ? ", within noise"
+              rc.forcedCompilation() ? ", -Xcomp: measures compiling" : rc.withinNoise() ? ", within noise"
                   : String.format(Locale.ROOT, ", %+.0f%%", rc.timingChange() * 100)));
         }
       }

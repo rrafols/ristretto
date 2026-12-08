@@ -97,11 +97,11 @@ final class RuntimeBuilder {
     SideSummary b = rc.original();
     SideSummary a = rc.optimized();
     List<ComparisonRow> rows = new ArrayList<>();
-    String timeChange = rc.withinNoise() ? "within noise" : Fmt.change(b.timing().median(), a.timing().median());
+    String timeChange = rc.forcedCompilation() ? "not comparable" : rc.withinNoise() ? "within noise" : Fmt.change(b.timing().median(), a.timing().median());
     rows.add(new ComparisonRow("Wall-clock time",
         "median of " + b.timing().millis().size() + " runs, whole process including JVM startup",
         timing(b), timing(a), timeChange,
-        rc.withinNoise() ? "neutral" : Fmt.changeCss(b.timing().median(), a.timing().median())));
+        rc.forcedCompilation() || rc.withinNoise() ? "neutral" : Fmt.changeCss(b.timing().median(), a.timing().median())));
     rows.add(count("JIT compilations", "C1 / C2 / on-stack replacement",
         b.compilations(), a.compilations(),
         b.c1() + " / " + b.c2() + " / " + b.osr(), a.c1() + " / " + a.c2() + " / " + a.osr()));
@@ -368,6 +368,9 @@ final class RuntimeBuilder {
     if (!rc.outputsMatch()) {
       return "Different output";
     }
+    if (rc.forcedCompilation()) {
+      return "Timing not comparable";
+    }
     if (rc.withinNoise()) {
       return "Same speed";
     }
@@ -375,7 +378,13 @@ final class RuntimeBuilder {
   }
 
   private static String verdictCss(RuntimeComparison rc) {
-    if (!rc.outputsMatch() || (!rc.withinNoise() && rc.timingChange() > 0)) {
+    if (!rc.outputsMatch()) {
+      return "bad";
+    }
+    if (rc.forcedCompilation()) {
+      return "neutral";
+    }
+    if (!rc.withinNoise() && rc.timingChange() > 0) {
       return "bad";
     }
     return rc.withinNoise() ? "neutral" : "good";
@@ -384,7 +393,9 @@ final class RuntimeBuilder {
   private static String timingText(RuntimeComparison rc) {
     long b = rc.original().timing().median();
     long a = rc.optimized().timing().median();
-    String change = rc.withinNoise()
+    String change = rc.forcedCompilation()
+        ? "every method compiled on its first call (-Xcomp), so this measures compiling"
+        : rc.withinNoise()
         ? "within the variation between runs"
         : String.format(Locale.ROOT, "%+.0f%%", rc.timingChange() * 100);
     return b + " ms → " + a + " ms, median of " + rc.original().timing().millis().size() + " runs (" + change + ")";

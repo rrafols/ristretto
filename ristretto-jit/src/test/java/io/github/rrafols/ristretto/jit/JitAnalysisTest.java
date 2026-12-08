@@ -86,6 +86,16 @@ class JitAnalysisTest {
   }
 
   @Test
+  void forcedCompilationReportsNoSpeedFindings() {
+    Rec before = rec().args("-Xcomp -XX:-TieredCompilation").c2(MAIN);
+    Rec after = rec().args("-Xcomp -XX:-TieredCompilation").c2(MAIN).deopt(MAIN).deopt(MAIN).deopt(MAIN).deopt(MAIN);
+    RuntimeComparison rc = compare(before, after, times(3000, 3010), times(3600, 3610));
+    assertThat(rc.forcedCompilation()).isTrue();
+    assertThat(codes(rc)).containsExactly("jit.forced");
+    assertThat(compare(rec().c2(MAIN), rec().c2(MAIN), times(100), times(100)).forcedCompilation()).isFalse();
+  }
+
+  @Test
   void workloadTooShortForAnyCompilationSaysSo() {
     RuntimeComparison rc = compare(rec(), rec(), times(100), times(100));
     assertThat(finding(rc, "jit.no-c2").title()).isEqualTo("The workload is too short for the JIT");
@@ -169,7 +179,13 @@ class JitAnalysisTest {
     final List<Compilation> compilations = new ArrayList<>();
     final List<Inlining> inlinings = new ArrayList<>();
     final List<Deopt> deopts = new ArrayList<>();
+    String jvmArgs = "";
     int next = 1;
+
+    Rec args(String a) {
+      jvmArgs = a;
+      return this;
+    }
 
     Rec c1(String method) {
       compilations.add(new Compilation(next++, method, true, 3, false, true, 50, 0, 1, next * 10L, null));
@@ -188,7 +204,7 @@ class JitAnalysisTest {
 
     JitRecording build() {
       JitRecording.Environment env = new JitRecording.Environment("VM", "21", "cpu", 8, "os", "G1",
-          true, "Zero based", null, true, false, 4, "");
+          true, "Zero based", null, true, false, 4, jvmArgs);
       return new JitRecording(env, compilations, inlinings, deopts, Map.of(), 0, null);
     }
   }
