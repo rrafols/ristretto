@@ -31,6 +31,7 @@ public final class RistrettoOptions {
   final List<String> jitJvmArgs = new ArrayList<>();
   final List<Path> runtimes = new ArrayList<>();
   int jitRuns = 5;
+  int jitAsm = 3;
   Duration jitTimeout = Duration.ofMinutes(2);
   Consumer<String> progress = s -> {};
 
@@ -156,6 +157,12 @@ public final class RistrettoOptions {
   /** Timed runs of each version per runtime (default 5). */
   public RistrettoOptions jitRuns(int n) {
     jitRuns = n;
+    return this;
+  }
+
+  /** How many of the busiest methods to print the machine code of under {@code --jit} (default 3; 0: none). */
+  public RistrettoOptions jitAsm(int n) {
+    jitAsm = n;
     return this;
   }
 

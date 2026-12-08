@@ -157,6 +157,7 @@ ristretto --in <jar|dir>... --out <jar|dir> [options]
       --jit-args               program arguments for --jit, as one string
       --jit-jvm-arg            JVM option for both versions under --jit (repeatable)
       --jit-runs               timed runs of each version (default 5)
+      --jit-asm                print and compare the machine code of the N busiest methods (default 3, 0: off)
       --runtime                JDK home or java launcher to run --jit on (repeatable)
   -q, --quiet
 ```
@@ -194,7 +195,9 @@ ristretto --in app.jar --out app-min.jar --report report/ \
   --jit --jit-args "input.txt 1000" --runtime /path/to/another/jdk
 ```
 
-Ristretto runs the original and the optimized program with the same arguments: timed runs that alternate the two versions without recording, then one run of each with a JFR recording of the JIT (compilations, inlining decisions, deoptimizations, CPU samples). Names in the optimized program are translated back through the mapping, so both sides are compared method by method. The *Runtime* page says whether the optimized version is faster or slower beyond the run-to-run variation, flags compilations that fail only in the optimized program, methods that no longer reach C2, new deoptimizations and inlining C2 no longer does, and says when the workload is too short to reach C2. The recordings are kept in `report/data/jit/` for JDK Mission Control. The numbers hold for the environment shown next to them (JVM, CPU, GC, flags).
+Ristretto runs the original and the optimized program with the same arguments: timed runs that alternate the two versions without recording, then one run of each with a JFR recording of the JIT (compilations, inlining decisions, deoptimizations, CPU samples). Names in the optimized program are translated back through the mapping, so both sides are compared method by method. The *Runtime* page says whether the optimized version is faster or slower beyond the run-to-run variation, flags compilations that fail only in the optimized program, methods that no longer reach C2, new deoptimizations and inlining C2 no longer does, and says when the workload is too short to reach C2. The recordings are kept in `report/data/jit/` for JDK Mission Control.
+
+With `--jit-asm N` (3 by default) Ristretto also runs each version once more with `-XX:CompileCommand=print` for the N busiest methods. The page then compares their machine code: size, Java calls left, methods the JIT inlined, uncommon traps, safepoint polls, implicit checks and runtime calls, with both listings. These come from HotSpot's own annotations, so they are exact without a disassembler; with [hsdis](https://github.com/openjdk/jdk/tree/master/src/utils/hsdis) installed in the JDK the listings show instructions instead of raw bytes. The numbers hold for the environment shown next to them (JVM, CPU, GC, flags).
 
 ## Building and testing
 

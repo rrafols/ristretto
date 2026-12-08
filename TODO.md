@@ -84,11 +84,14 @@ What B1 already found, and what changed in the inliner because of it:
 
 ### B2. Machine code
 
+First version done: `--jit-asm N` prints the N busiest methods in each version (`CompileCommand=print`), `AsmParser` reads the output with or without hsdis (abstract disassembly: raw bytes, but the calls, traps, polls, implicit checks and inline scopes are all annotated), and the Runtime page compares them per method, with both listings. Overloads that share a renamed name are matched by descriptor; a normal compilation is compared with a normal one, an OSR with an OSR.
+
+
 - [ ] hsdis: detect an installed copy, and download a published per-OS/arch build if that decision goes through. Never bundle binutils-based (GPL) builds.
-- [ ] Two-phase capture: profile first, then `CompileCommand=print` for the top N methods only.
-- [ ] PrintAssembly parser: blocks per compiled method, entry points, and the bytecode-index, line and inline-scope chain of each instruction. Tolerant to format changes between JDK versions.
-- [ ] Test fixtures with captured output from JDK 21 and 25 on x86_64 and aarch64.
-- [ ] Translate names from the optimized jar back through the mapping.
+- [x] Two-phase capture: profile first (JFR), then `CompileCommand=print` for the top N methods only.
+- [x] PrintAssembly parser: compiled methods, entry points, notes per address, inline-scope chains (bci and line), calls, traps, polls. Tolerant: unknown lines are skipped.
+- [ ] Test fixtures with captured output from JDK 21 and 25 on x86_64 and aarch64, with hsdis (one aarch64 JDK 21 fixture without hsdis so far).
+- [x] Translate names from the optimized jar back through the mapping (ambiguous renamed overloads are named by all their candidates).
 - [ ] Method page with three synchronized columns, **Java → bytecode → machine code**: clicking a bytecode instruction highlights its machine instructions and the reverse. Toggles for original/optimized, architecture and compiler.
 - [ ] Legend and highlighting: calls, implicit null checks, bounds checks, safepoint polls, allocation fast paths, GC barriers, vectorized (SIMD) loops, deoptimization traps.
 

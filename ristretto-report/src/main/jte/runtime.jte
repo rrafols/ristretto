@@ -92,6 +92,51 @@
     <figure class="chart">$unsafe{r.timelineChart()}</figure>
     @endif
 
+    @if(r.machineCode() != null)
+    <h3>Machine code</h3>
+    <p class="muted">The busiest methods, as the JIT compiled them in its last compilation (C2 when it got there), original against optimized, from <code>-XX:CompileCommand=print</code> in one extra run of each. Disassembler: ${r.machineCode().disassembler()}. Calls, traps, polls and implicit checks come from HotSpot's own annotations, so they are exact even without mnemonics.</p>
+    @if(!r.machineCode().note().isEmpty())<p class="note">${r.machineCode().note()}</p>@endif
+    @for(var m : r.machineCode().methods())
+      <article class="asm-method" id="${m.anchor()}">
+        <h4>@template.link(link = m.method())</h4>
+        @if(!m.note().isEmpty())<p class="muted">${m.note()}</p>@endif
+        @if(!m.rows().isEmpty())
+        <table class="data compact">
+          <thead><tr><th></th><th class="num">Original<div class="hint">${m.labelBefore()}</div></th><th class="num">Optimized<div class="hint">${m.labelAfter()}</div></th><th class="num">Change</th></tr></thead>
+          <tbody>
+          @for(var c : m.rows())
+            <tr><td><strong>${c.metric()}</strong><div class="hint">${c.hint()}</div></td><td class="num">${c.original()}</td><td class="num">${c.optimized()}</td><td class="num"><span class="delta ${c.changeCss()}">${c.change()}</span></td></tr>
+          @endfor
+          </tbody>
+        </table>
+        <div class="grid two">
+          <div>
+            <p class="hint">Original: calls left</p>
+            @if(m.callsBefore().isEmpty())<p class="empty">none</p>@else<ul class="item-details">@for(var c : m.callsBefore())<li>${c}</li>@endfor</ul>@endif
+            @if(!m.inlinedBefore().isEmpty())<p class="hint">Inlined by the JIT: ${String.join(", ", m.inlinedBefore())}</p>@endif
+            @if(!m.listingBefore().isEmpty())
+            <details class="asm"><summary>Listing (${m.listingBefore().size()} lines)</summary>
+              <pre class="code asm">@for(var l : m.listingBefore())<span class="line ${l.css()}">@for(var n : l.notes())<span class="asm-note">; ${n}</span>@endfor<span class="asm-addr">${l.address()}</span> ${l.code()}</span>@endfor</pre>
+            </details>
+            @endif
+          </div>
+          <div>
+            <p class="hint">Optimized: calls left</p>
+            @if(m.callsAfter().isEmpty())<p class="empty">none</p>@else<ul class="item-details">@for(var c : m.callsAfter())<li>${c}</li>@endfor</ul>@endif
+            @if(!m.inlinedAfter().isEmpty())<p class="hint">Inlined by the JIT: ${String.join(", ", m.inlinedAfter())}</p>@endif
+            @if(!m.listingAfter().isEmpty())
+            <details class="asm"><summary>Listing (${m.listingAfter().size()} lines)</summary>
+              <pre class="code asm">@for(var l : m.listingAfter())<span class="line ${l.css()}">@for(var n : l.notes())<span class="asm-note">; ${n}</span>@endfor<span class="asm-addr">${l.address()}</span> ${l.code()}</span>@endfor</pre>
+            </details>
+            @endif
+          </div>
+        </div>
+        @endif
+      </article>
+    @endfor
+    <p class="hint">Highlighted in the listings: <span class="asm-key asm-call">Java and runtime calls</span> <span class="asm-key asm-trap">uncommon traps</span> <span class="asm-key asm-poll">safepoint polls</span> <span class="asm-key asm-check">implicit checks</span></p>
+    @endif
+
     <h3>Program methods</h3>
     <p class="muted">Highest tier reached, when C2 first compiled the method (time since JVM start) and the size of its C2 machine code. Samples are CPU samples where the method was on the stack.</p>
     @if(r.methods().isEmpty())

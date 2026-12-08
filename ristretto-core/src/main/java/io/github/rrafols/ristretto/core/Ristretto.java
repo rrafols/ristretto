@@ -461,7 +461,7 @@ public final class Ristretto {
         runtimes.add(JavaRuntime.detect(p));
       }
       JitReport report = JitRunner.run(runtimes,
-          new Workload(o.jitArgs, o.jitJvmArgs, o.jitRuns, o.jitTimeout),
+          new Workload(o.jitArgs, o.jitJvmArgs, o.jitRuns, o.jitTimeout, o.jitAsm),
           JavaNames.className(main),
           new JitRunner.Side(before, JavaNames.className(main), MethodNames.identity(originals.keySet())),
           new JitRunner.Side(after, JavaNames.className(mapping.newClassName(main)),

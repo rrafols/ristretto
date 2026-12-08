@@ -106,6 +106,7 @@ public record JitReport(String mainClass, Workload workload, List<RuntimeCompari
    * @param timingChange relative change of the median wall-clock time (0.1 = 10% slower)
    * @param withinNoise the change is smaller than the variation between runs
    * @param problem why the comparison is incomplete, or {@code null}
+   * @param machineCode machine code of the busiest methods, or {@code null} if not captured
    */
   public record RuntimeComparison(
       JavaRuntime runtime,
@@ -120,5 +121,22 @@ public record JitReport(String mainClass, Workload workload, List<RuntimeCompari
       List<InlineVerdict> inlining,
       List<CompileMark> originalTimeline,
       List<CompileMark> optimizedTimeline,
-      String problem) {}
+      String problem,
+      MachineCode machineCode) {
+
+    public RuntimeComparison(JavaRuntime runtime, JitRecording.Environment environment,
+        SideSummary original, SideSummary optimized, boolean outputsMatch, double timingChange,
+        boolean withinNoise, List<Finding> findings, List<MethodComparison> methods,
+        List<InlineVerdict> inlining, List<CompileMark> originalTimeline,
+        List<CompileMark> optimizedTimeline, String problem) {
+      this(runtime, environment, original, optimized, outputsMatch, timingChange, withinNoise,
+          findings, methods, inlining, originalTimeline, optimizedTimeline, problem, null);
+    }
+
+    public RuntimeComparison withMachineCode(MachineCode code) {
+      return new RuntimeComparison(runtime, environment, original, optimized, outputsMatch,
+          timingChange, withinNoise, findings, methods, inlining, originalTimeline,
+          optimizedTimeline, problem, code);
+    }
+  }
 }

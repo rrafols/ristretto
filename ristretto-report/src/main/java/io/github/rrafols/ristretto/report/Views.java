@@ -154,7 +154,21 @@ public final class Views {
       List<JitMethodRow> methods,
       List<Link> recordings,
       String timingChart,
-      String timelineChart) {}
+      String timelineChart,
+      MachineCodeView machineCode) {}
+
+  /** Machine code of the busiest methods; {@code null} when not captured. */
+  public record MachineCodeView(String disassembler, String note, List<AsmMethodView> methods) {}
+
+  /** One method, original against optimized. */
+  public record AsmMethodView(
+      String anchor, Link method, String note, String labelBefore, String labelAfter,
+      List<ComparisonRow> rows, List<String> callsBefore, List<String> callsAfter,
+      List<String> inlinedBefore, List<String> inlinedAfter,
+      List<AsmLineView> listingBefore, List<AsmLineView> listingAfter) {}
+
+  /** A listing line: address, instruction(s), HotSpot's notes, and a highlight class. */
+  public record AsmLineView(String address, String code, List<String> notes, String css) {}
 
   public record RuntimePage(boolean enabled, String workload, List<RuntimeSection> runtimes) {}
 

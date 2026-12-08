@@ -16,6 +16,24 @@ public interface MethodNames {
   /** Original id of a method as the JVM reports it. */
   String originalMethod(String observedId);
 
+  /** The id the JVM uses for an original method (its new name in a renamed program). */
+  default String observedMethod(String originalId) {
+    return originalId;
+  }
+
+  /**
+   * "Class.method" in original names, for a class (internal form) and method name as the JVM
+   * prints them without a descriptor.
+   */
+  default String displayName(String observedClass, String observedMethod) {
+    return simpleName(observedClass) + "." + observedMethod;
+  }
+
+  static String simpleName(String internalClass) {
+    String s = internalClass.substring(internalClass.lastIndexOf('/') + 1);
+    return s.substring(s.lastIndexOf('.') + 1);
+  }
+
   /** Names of the original program. */
   static MethodNames identity(Set<String> programClasses) {
     return new MethodNames() {
@@ -44,6 +62,8 @@ public interface MethodNames {
         return classes.containsKey(observedClass);
       }
 
+      private Map<String, String> inverse;
+
       @Override
       public String originalMethod(String observedId) {
         String id = methods.get(observedId);
@@ -52,6 +72,33 @@ public interface MethodNames {
         }
         String owner = classes.get(Ids.owner(observedId));
         return owner == null ? observedId : owner + observedId.substring(Ids.owner(observedId).length());
+      }
+
+      @Override
+      public synchronized String observedMethod(String originalId) {
+        if (inverse == null) {
+          inverse = new java.util.HashMap<>();
+          methods.forEach((observed, original) -> inverse.put(original, observed));
+        }
+        return inverse.getOrDefault(originalId, originalId);
+      }
+
+      @Override
+      public String displayName(String observedClass, String observedMethod) {
+        // Renamed overloads can share a name: name every original candidate.
+        String prefix = observedClass + "#" + observedMethod + "(";
+        java.util.Set<String> found = new java.util.TreeSet<>();
+        for (Map.Entry<String, String> e : methods.entrySet()) {
+          if (e.getKey().startsWith(prefix)) {
+            String original = e.getValue();
+            found.add(MethodNames.simpleName(Ids.owner(original)) + "." + Ids.memberName(original));
+          }
+        }
+        if (!found.isEmpty()) {
+          return String.join(" or ", found);
+        }
+        String cls = classes.getOrDefault(observedClass, observedClass);
+        return MethodNames.simpleName(cls) + "." + observedMethod;
       }
     };
   }

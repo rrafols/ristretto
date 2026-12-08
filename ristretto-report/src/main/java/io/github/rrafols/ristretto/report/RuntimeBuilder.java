@@ -2,6 +2,7 @@ package io.github.rrafols.ristretto.report;
 
 import io.github.rrafols.ristretto.jit.JitAnalysis;
 import io.github.rrafols.ristretto.jit.JitRecording.Environment;
+import io.github.rrafols.ristretto.jit.MachineCode;
 import io.github.rrafols.ristretto.jit.JitReport;
 import io.github.rrafols.ristretto.jit.JitReport.Finding;
 import io.github.rrafols.ristretto.jit.JitReport.InlineVerdict;
@@ -91,7 +92,7 @@ final class RuntimeBuilder {
     String id = "runtime-" + n;
     if (rc.problem() != null) {
       return new RuntimeSection(id, rc.runtime().label(), rc.problem(), "Incomplete", "warning", "",
-          List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), "", "");
+          List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), "", "", null);
     }
     SideSummary b = rc.original();
     SideSummary a = rc.optimized();
@@ -145,7 +146,68 @@ final class RuntimeBuilder {
     recordings.add(recording("optimized.jfr", a.recording(), n));
     return new RuntimeSection(id, rc.runtime().label(), null, verdict(rc), verdictCss(rc),
         timingText(rc), environment(rc), rows, findings, inlining, inliningCounts, methods, recordings,
-        timingChart(rc), timelineChart(rc));
+        timingChart(rc), timelineChart(rc), machineCode(rc));
+  }
+
+  // ---------------------------------------------------------------- machine code
+
+  private Views.MachineCodeView machineCode(RuntimeComparison rc) {
+    MachineCode mc = rc.machineCode();
+    if (mc == null) {
+      return null;
+    }
+    List<Views.AsmMethodView> methods = new ArrayList<>();
+    for (MachineCode.Method m : mc.methods()) {
+      MachineCode.Compiled b = m.original();
+      MachineCode.Compiled a = m.optimized();
+      List<ComparisonRow> rows = new ArrayList<>();
+      if (b != null || a != null) {
+        rows.add(asmRow("Machine code", "main code of the last compilation", b, a, c -> c.codeSize(), true));
+        rows.add(asmRow("Bytecode", "size of the method's bytecode", b, a, c -> c.bytecodeSize(), true));
+        rows.add(asmRow("Java calls left", "calls the compiler did not inline", b, a, c -> c.javaCalls().size(), false));
+        rows.add(asmRow("Methods inlined", "by the JIT, into this code", b, a, c -> c.inlined().size(), false));
+        rows.add(asmRow("Uncommon traps", "exits to the interpreter for cases assumed not to happen", b, a, c -> c.uncommonTraps(), false));
+        rows.add(asmRow("Safepoint polls", "on loop back-edges and returns", b, a, c -> c.polls(), false));
+        rows.add(asmRow("Implicit checks", "null and range checks done by a hardware fault", b, a, c -> c.implicitChecks(), false));
+        rows.add(asmRow("Runtime calls", "into the VM: allocation, exceptions, counters", b, a, c -> c.runtimeCalls().size(), false));
+      }
+      methods.add(new Views.AsmMethodView("asm-" + Integer.toHexString(m.method().hashCode()),
+          ctx.link(m.method(), ""), m.note(),
+          b == null ? "—" : b.label(), a == null ? "—" : a.label(), rows,
+          b == null ? List.of() : b.javaCalls(), a == null ? List.of() : a.javaCalls(),
+          b == null ? List.of() : b.inlined(), a == null ? List.of() : a.inlined(),
+          listing(b), listing(a)));
+    }
+    return new Views.MachineCodeView(mc.disassembler(), mc.note(), methods);
+  }
+
+  private static ComparisonRow asmRow(String metric, String hint, MachineCode.Compiled b,
+      MachineCode.Compiled a, java.util.function.ToIntFunction<MachineCode.Compiled> f, boolean bytes) {
+    String vb = b == null ? "—" : bytes ? Fmt.bytes(f.applyAsInt(b)) : String.valueOf(f.applyAsInt(b));
+    String va = a == null ? "—" : bytes ? Fmt.bytes(f.applyAsInt(a)) : String.valueOf(f.applyAsInt(a));
+    if (b == null || a == null) {
+      return new ComparisonRow(metric, hint, vb, va, "", "neutral");
+    }
+    int x = f.applyAsInt(b);
+    int y = f.applyAsInt(a);
+    String change = x == y ? "same" : bytes ? Fmt.change(x, y) : (y > x ? "+" : "−") + Math.abs(y - x);
+    return new ComparisonRow(metric, hint, vb, va, change,
+        metric.startsWith("Methods inlined") ? "neutral" : Fmt.changeCss(x, y));
+  }
+
+  private static List<Views.AsmLineView> listing(MachineCode.Compiled c) {
+    if (c == null) {
+      return List.of();
+    }
+    List<Views.AsmLineView> out = new ArrayList<>(c.lines().size());
+    for (MachineCode.Line l : c.lines()) {
+      List<String> notes = l.notes().stream()
+          .map(n -> n.startsWith(";") ? n.substring(1).strip() : n)
+          .filter(n -> !n.startsWith("{other}") && !n.startsWith("{no_reloc}") && !n.startsWith("ImmutableOopMap"))
+          .toList();
+      out.add(new Views.AsmLineView(l.address(), l.code(), notes, l.kind().isEmpty() ? "" : "asm-" + l.kind()));
+    }
+    return out;
   }
 
   private static String timingChart(RuntimeComparison rc) {

@@ -105,6 +105,9 @@ public final class RistrettoCli implements Callable<Integer> {
   @Option(names = "--jit-runs", paramLabel = "<n>", defaultValue = "5", description = "Timed runs of each version under --jit (default: ${DEFAULT-VALUE}).")
   int jitRuns;
 
+  @Option(names = "--jit-asm", paramLabel = "<n>", defaultValue = "3", description = "Print and compare the machine code of the <n> busiest methods under --jit; 0 turns it off (default: ${DEFAULT-VALUE}).")
+  int jitAsm;
+
   @Option(names = "--runtime", paramLabel = "<jdk>", description = "Java runtime (JDK home or java launcher) to run --jit on (repeatable; default: the running one).")
   List<Path> runtimes = new ArrayList<>();
 
@@ -181,7 +184,11 @@ public final class RistrettoCli implements Callable<Integer> {
         err.println("error: --jit-runs must be at least 1.");
         return 2;
       }
-      options.jit(true).jitRuns(jitRuns).jitArgs(JitRunner.splitArgs(jitArgs));
+      if (jitAsm < 0) {
+        err.println("error: --jit-asm cannot be negative.");
+        return 2;
+      }
+      options.jit(true).jitRuns(jitRuns).jitAsm(jitAsm).jitArgs(JitRunner.splitArgs(jitArgs));
       jitJvmArgs.forEach(options::jitJvmArg);
       runtimes.forEach(options::runtime);
       if (mainClass != null) {

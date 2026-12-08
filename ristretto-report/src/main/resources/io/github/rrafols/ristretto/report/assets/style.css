@@ -329,3 +329,16 @@ p.summary { font-size: 1.05rem; max-width: 95ch; margin: .5rem 0 0; }
   #search-results { width: 92vw; }
   .grid.two { grid-template-columns: 1fr; }
 }
+
+/* Machine code listings */
+.asm-method { border-top: 1px solid var(--line, #e5e0da); padding-top: .6rem; margin-top: .8rem; }
+.asm-method h4 { margin: 0 0 .4rem; font-size: 1rem; }
+pre.asm { max-height: 32rem; overflow: auto; font-size: .78rem; }
+pre.asm .line { display: block; white-space: pre; }
+pre.asm .asm-note { display: block; color: var(--muted); }
+pre.asm .asm-addr { color: var(--muted); }
+.asm-call, .asm-key.asm-call { background: color-mix(in srgb, var(--viz-accent, #257de0) 14%, transparent); }
+.asm-trap, .asm-key.asm-trap { background: color-mix(in srgb, var(--viz-fail, #dc3c3d) 14%, transparent); }
+.asm-poll, .asm-key.asm-poll { background: color-mix(in srgb, var(--viz-total, #aaa39b) 22%, transparent); }
+.asm-check, .asm-key.asm-check { background: color-mix(in srgb, #e0a040 18%, transparent); }
+.asm-key { padding: 0 .35rem; border-radius: 3px; margin-right: .3rem; }
