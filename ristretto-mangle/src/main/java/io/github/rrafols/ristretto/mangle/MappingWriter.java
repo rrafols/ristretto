@@ -41,6 +41,11 @@ public final class MappingWriter {
     w.write("# compiler: Ristretto\n# pg_map_id: ristretto\n");
     for (Map.Entry<String, String> c : mapping.classes().entrySet()) {
       w.write(JavaNames.className(c.getKey()) + " -> " + JavaNames.className(c.getValue()) + ":\n");
+      String source = mapping.sourceFiles().get(c.getKey());
+      if (source != null && !source.equals(defaultSourceFile(c.getKey()))) {
+        // R8's metadata line, so retrace names the file right (Kotlin, several classes per file).
+        w.write("# {\"id\":\"sourceFile\",\"fileName\":\"" + source.replace("\\", "\\\\").replace("\"", "\\\"") + "\"}\n");
+      }
       Collection<String> members = membersByOwner.getOrDefault(c.getKey(), java.util.Collections.emptySortedSet());
       for (String id : members) {
         if (Ids.isField(id)) {
@@ -78,6 +83,13 @@ public final class MappingWriter {
         }
       }
     }
+  }
+
+  /** The file name javac gives a class by default: the outermost class's simple name plus .java. */
+  static String defaultSourceFile(String internalName) {
+    String simple = internalName.substring(internalName.lastIndexOf('/') + 1);
+    int inner = simple.indexOf('$');
+    return (inner > 0 ? simple.substring(0, inner) : simple) + ".java";
   }
 
   /** {@code int name(java.lang.String)}, with the class in front when it is not {@code owner}. */

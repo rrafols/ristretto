@@ -18,6 +18,11 @@ class RetraceTest {
           int parse(java.lang.String) -> a
           long parse(long) -> a
       com.example.Failure -> a.c:
+      com.example.ToolsKt -> a.d:
+      # {"id":"sourceFile","fileName":"Tools.kt"}
+          1:9:int sum(int[]):1:9 -> a
+          10:10:int com.example.ToolsKt.one():3:3 -> a
+          10:10:int sum(int[]):5 -> a
       """;
 
   private static Retrace retrace() throws Exception {
@@ -53,5 +58,25 @@ class RetraceTest {
     assertThat(r.retraceLine("\tat java.base/java.util.List.of(List.java:1)"))
         .isEqualTo("\tat java.base/java.util.List.of(List.java:1)");
     assertThat(r.retraceLine("\t... 3 more")).isEqualTo("\t... 3 more");
+  }
+
+  @Test
+  void sourceFileMetadataNamesTheFile() throws Exception {
+    assertThat(retrace().retraceLine("\tat a.d.a(SourceFile:10)"))
+        .isEqualTo("\tat com.example.ToolsKt.one(Tools.kt:3)\n\tat com.example.ToolsKt.sum(Tools.kt:5)");
+  }
+
+  @Test
+  void writerAddsSourceFileOnlyWhenItIsNotTheDefault() throws Exception {
+    Mapping m = new Mapping();
+    m.putClass("com/example/ToolsKt", "a/d");
+    m.putSourceFile("com/example/ToolsKt", "Tools.kt");
+    m.putClass("com/example/Main", "com/example/Main");
+    m.putSourceFile("com/example/Main", "Main.java");
+    java.io.StringWriter w = new java.io.StringWriter();
+    MappingWriter.write(m, w);
+    assertThat(w.toString())
+        .contains("com.example.ToolsKt -> a.d:\n# {\"id\":\"sourceFile\",\"fileName\":\"Tools.kt\"}\n")
+        .doesNotContain("Main.java");
   }
 }

@@ -29,6 +29,8 @@ public final class Retrace {
       "^\\s+(?:(\\d+):(\\d+):)?(\\S+) (\\S+)\\(([^)]*)\\)(?::(\\d+)(?::(\\d+))?)? -> (\\S+)\\s*$");
   private static final Pattern FRAME = Pattern.compile(
       "^(\\s*at\\s+)(?:[^\\s/(]*/)*([\\w$.]+)\\.([\\w$<>]+)\\(([^:)]*)(?::(\\d+))?\\)(.*)$");
+  private static final Pattern SOURCE_FILE = Pattern.compile(
+      "^\\s*#\\s*\\{.*\"id\"\\s*:\\s*\"sourceFile\".*\"fileName\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\".*}\\s*$");
   // The exception's class on its own line: "Exception in thread "main" a.b: message", "Caused by: a.b".
   private static final Pattern EXCEPTION = Pattern.compile(
       "^(\\s*(?:Exception in thread \"[^\"]*\" |Caused by: |Suppressed: )?)([\\w$.]+)(:.*|\\s*)$");
@@ -51,6 +53,7 @@ public final class Retrace {
   private record ClassMapping(String original, Map<String, List<Group>> methods) {}
 
   private final Map<String, ClassMapping> byNewName = new HashMap<>();
+  private final Map<String, String> sourceFiles = new HashMap<>();
 
   private Retrace() {}
 
@@ -67,7 +70,14 @@ public final class Retrace {
     Group last = null;
     String line;
     while ((line = in.readLine()) != null) {
-      if (line.isBlank() || line.stripLeading().startsWith("#")) {
+      if (line.isBlank()) {
+        continue;
+      }
+      if (line.stripLeading().startsWith("#")) {
+        Matcher sf = SOURCE_FILE.matcher(line);
+        if (current != null && sf.matches()) {
+          rt.sourceFiles.put(current.original(), sf.group(1).replaceAll("\\\\(.)", "$1"));
+        }
         continue;
       }
       Matcher c = CLASS_LINE.matcher(line);
@@ -170,9 +180,11 @@ public final class Retrace {
     return prefix + frame(c.original(), name, c.original(), file, lineNo) + suffix;
   }
 
-  private static String frame(String owner, String method, String frameClass, String file, int line) {
+  private String frame(String owner, String method, String frameClass, String file, int line) {
     String source = file;
-    if (!owner.equals(frameClass) || file.isEmpty() || file.equals("SourceFile")) {
+    if (sourceFiles.containsKey(owner)) {
+      source = sourceFiles.get(owner);
+    } else if (!owner.equals(frameClass) || file.isEmpty() || file.equals("SourceFile")) {
       String simple = owner.substring(owner.lastIndexOf('.') + 1);
       int inner = simple.indexOf('$');
       source = (inner > 0 ? simple.substring(0, inner) : simple) + ".java";

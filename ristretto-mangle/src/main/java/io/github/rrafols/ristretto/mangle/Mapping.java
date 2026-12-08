@@ -16,6 +16,7 @@ public final class Mapping {
   private final Map<String, String> members = new TreeMap<>();
   private final Map<String, String> keptReasons = new TreeMap<>();
   private final Map<String, MethodLines> lines = new TreeMap<>();
+  private final Map<String, String> sourceFiles = new TreeMap<>();
 
   /**
    * Line numbers of a method that contains inlined code.
@@ -46,6 +47,15 @@ public final class Mapping {
   /** Methods (original ids) with inlined code and line numbers. */
   public Map<String, MethodLines> lines() {
     return Collections.unmodifiableMap(lines);
+  }
+
+  void putSourceFile(String originalClass, String sourceFile) {
+    sourceFiles.put(originalClass, sourceFile);
+  }
+
+  /** Source file names (e.g. {@code Main.java}) by original class name, where the class has one. */
+  public Map<String, String> sourceFiles() {
+    return Collections.unmodifiableMap(sourceFiles);
   }
 
   public Map<String, String> classes() {

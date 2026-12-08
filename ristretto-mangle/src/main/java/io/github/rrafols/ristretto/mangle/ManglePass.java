@@ -78,6 +78,11 @@ public final class ManglePass implements Pass {
     ClassPool pool = ctx.pool();
     List<ClassInfo> classes = pool.programClassList();
     collectLines(ctx.inlineFrames(), classes, mapping);
+    for (ClassInfo c : classes) {
+      if (c.node().sourceFile != null) {
+        mapping.putSourceFile(c.originalName(), c.node().sourceFile);
+      }
+    }
     if (!ctx.config().obfuscate()) {
       for (ClassInfo c : classes) {
         mapping.putClass(c.originalName(), c.name());

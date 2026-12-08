@@ -121,7 +121,7 @@ First version done: `--jit-asm N` prints the N busiest methods in each version (
 - [ ] Class merging; removing unused arguments; propagating constants through fields.
 - [x] Line-number mapping for inlined code (as R8 does): inlined bodies get new line numbers, the mapping writes their inline frames, and `ristretto retrace` restores the original trace (`RetraceIT`). Costs about 1% at `--level balanced` (kitchen-sink: +160 B).
 - [ ] Inline frames for `inline-trivial` too (a getter replaced by `getfield` still reports a null receiver at the caller's line).
-- [ ] Write each class's source file name in the mapping (R8's `sourceFile` metadata), so retrace does not guess it from the class name.
+- [x] Each class's source file name in the mapping when it is not the default (R8's `sourceFile` metadata), so retrace names Kotlin files and files with several classes right. Classes removed after inlining are not in the mapping: their file is still guessed from the class name.
 - [x] Maven plugin (`ristretto-maven-plugin`, goal `optimize`).
 - [ ] Gradle plugin on top of `ristretto-core`.
 - [ ] Multi-release jars and `module-info` handling beyond copying.
