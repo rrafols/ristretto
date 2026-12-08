@@ -28,7 +28,7 @@ configuration ─► load ─► keep rules ─► shrink ─► optimize (round
 
 **The journal is the product.** Every decision is an `Event` with a kind (`REMOVED`, `INLINED`, `BLOCKED`, `KEPT`, `WARNING`…), the pass, the round, the target, a summary, a detail text, a stable `reasonCode` and an estimate of bytes saved. The report and the advice engine only read the journal. Never change bytecode without journaling it. When a pass decides *not* to do something a user could fix, journal a `BLOCKED` event with a specific reason code.
 
-**Reason codes drive advice.** `AdviceEngine` groups events by `reasonCode` and turns each group into a recommendation: what happened, why it matters, how to avoid it. A new reason code should come with an advice case, or at least a clear event detail.
+**Reason codes drive advice and explanations.** `AdviceEngine` groups `BLOCKED` and `WARNING` events by `reasonCode` and turns each group into a recommendation: what happened, why it matters, how to avoid it. `ChangeCatalog` maps the reason codes of changes to a type of change with a plain-language explanation (what it does, why it was safe, effect, trade-off), used by the Changes page and the class pages. A new reason code for a change belongs in a `ChangeCatalog` group; a new code for a missed optimization should come with an advice case, or at least a clear event detail.
 
 **Keep flags have precise meanings.**
 - `NO_SHRINK`: a root, never removed.
@@ -57,7 +57,7 @@ journal ◄── model ◄── analysis ◄── opt ◄── mangle ◄─
 
 ## The report
 
-The templates are [jte](https://jte.gg) files in `ristretto-report/src/main/jte`, precompiled at build time, so there is no template engine work at runtime. `ReportBuilder` turns the `ReportInput` into view records (`Views`). `HtmlReport` renders the pages, copies `assets/` and writes `data/search.js` (class search) and `report.json`. All links are relative, so the report works from `file://` and can be zipped or published as is. The core tests check that no link is broken.
+The templates are [jte](https://jte.gg) files in `ristretto-report/src/main/jte`, precompiled at build time, so there is no template engine work at runtime. `ReportBuilder` turns the `ReportInput` into view records (`Views`); `ChangesBuilder` builds the impact and change explanations. Sizes shown as exact are measured by parsing the original and final class files (`ClassFileStats`, `InstanceLayout`); per-event byte counts are the passes' estimates and are shown with ≈. `HtmlReport` renders the pages, copies `assets/` and writes `data/search.js` (class search) and `report.json`. All links are relative, so the report works from `file://` and can be zipped or published as is. The core tests check that no link is broken.
 
 ## Not done yet (good places to contribute)
 

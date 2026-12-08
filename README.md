@@ -8,7 +8,7 @@ Ristretto takes your jar and produces a smaller, faster one:
 - **Optimizing**: inlines methods, folds constants, removes dead code and write-only fields, and marks classes final.
 - **Obfuscating**: renames classes and members to short names and writes a ProGuard-compatible mapping file.
 
-Each run also produces an **HTML report** that you can browse offline. It shows what was removed and why the rest was kept, which methods matter most, how each one was optimized (with bytecode diffs), what could *not* be optimized, and what to change in your code so the problem goes away.
+Each run also produces an **HTML report** that you can browse offline. It shows what changed, why each change was safe, and what it was worth (measured from the class files), what was removed and why the rest was kept, which methods matter most, how each one was optimized (with bytecode diffs), what could *not* be optimized, and what to change in your code so the problem goes away.
 
 It reads **ProGuard-style configuration**, so existing `-keep` rules carry over.
 
@@ -56,11 +56,12 @@ examples/run.sh kitchen-sink     # builds, optimizes, runs both versions and com
 
 | Page | What it shows |
 |---|---|
-| **Overview** | Size before and after, where the bytes go (constant pool, code, debug info…), top recommendations |
+| **Overview** | Size before and after; where the savings come from (removed classes, bytecode, stack maps, metadata, constant pools, measured exactly); what it means at runtime (classes to load, calls inlined, bytes per object…); where the bytes go; top recommendations |
+| **Changes** | Every change grouped by type (removed, inlined, simplified, write-only fields, access widened, made final, stripped, renamed). Each group says what it does, why it was safe, its effect at runtime and its trade-off, and lists the items. Also the per-object memory saved by removed fields (64-bit HotSpot, classic and compact headers) |
 | **Advice** | Findings with *why it matters* and *how to avoid it*: dead code, write-only fields, reflection the analysis can't see, methods that couldn't be inlined, overly broad keep rules |
 | **Critical methods** | Methods ranked by a JFR CPU profile (`--profile app.jfr`), or by a static heuristic (loops, call sites, size) without one, along with what was done and what was blocked |
 | **Passes** | Every optimization pass and round, with timings and the events each one produced |
-| **Explorer** | Package tree, plus one page per class: fate, new name, why it was kept (a chain back to the rule or entry point), each member's fate, and before/after bytecode diffs |
+| **Explorer** | Package tree, plus one page per class: a one-sentence summary of what happened to it and what it was worth, the changes with their reasons, fate, new name, why it was kept (a chain back to the rule or entry point), each member's fate, and before/after bytecode diffs |
 | **Removed** | Everything that was removed, grouped by reason |
 | **Keep rules** | Each rule and what it matched; rules that matched nothing are flagged |
 | **Mapping** | Searchable old-name → new-name table |
@@ -197,7 +198,7 @@ The integration tests (`ristretto-it`) compile the example programs and a "stres
 | `ristretto-analysis` | keep-rule matching, reachability with why-chains, reflection detection, metrics, profiles |
 | `ristretto-opt` | optimization passes and the pass manager |
 | `ristretto-mangle` | renaming and the mapping file |
-| `ristretto-report` | the HTML report (jte templates), advice engine, class file statistics |
+| `ristretto-report` | the HTML report (jte templates), advice engine, change catalog, class file statistics, object size estimates |
 | `ristretto-core` | the pipeline that ties it all together |
 | `ristretto-cli` | the command line (picocli), including a self-contained `-all` jar |
 | `ristretto-testkit` | in-memory compiler and process helpers for tests |

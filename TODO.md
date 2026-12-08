@@ -1,0 +1,118 @@
+# TODO
+
+Roadmap for two goals:
+- **Part A:** a report that says clearly what changed, why, and what it was worth.
+- **Part B:** a runtime layer that shows how the JVM compiles the original and optimized jars to machine code, across engines and CPU architectures.
+
+Suggested order: **A1 → B1 → A2 → B2 → B3 → B4**. A1 and B1 need no native tools and already answer "did this change matter at runtime?".
+
+## Open decisions
+
+- [ ] **Workload:** how does Ristretto exercise the program for runtime data? Main class with arguments, a script, JMH benchmarks, or all three?
+- [ ] **hsdis:** publish our own permissively licensed builds (Capstone or LLVM backend, per OS/arch, built in CI), or only detect one the user installed?
+- [ ] **First engines:** HotSpot C1/C2 plus Graal JIT first, OpenJ9 later?
+- [ ] **Architectures:** local runtimes and Docker/QEMU only, or also a CI matrix that publishes reports per architecture?
+- [ ] **Decompiled view:** is a decompiler dependency OK (Vineflower likely; confirm its license)?
+
+---
+
+## Part A: what changed, why, and what it was worth
+
+### A0. Done with the data we already had
+
+- [x] Overview: where the savings come from, measured from the class files (removed classes, bytecode, stack maps, debug info and metadata, constant pools, structure), and what it means in plain terms.
+- [x] Changes page: every change grouped by type, each with *what / why it was safe / effect / trade-off* (`ChangeCatalog`).
+- [x] Class pages: one-sentence summary, change cards, blocked changes.
+- [x] Bytes per object when fields are removed (64-bit HotSpot, classic and compact headers, stated assumptions).
+
+What is still missing is attribution **per pass** and per-change evidence beyond what the events record: that needs the snapshots below.
+
+### A1. Exact impact and evidence
+
+- [ ] Take a `ClassFileStats` snapshot of every class after each pass, so every pass has an exact byte delta per class. Replace the estimated `bytesSaved` with measured values.
+- [ ] Overview waterfall: original size → shrink → inline → peephole → strip → rename → final, with exact deltas.
+- [ ] The same breakdown per class and per method, plus a stepper through the bytecode after each pass.
+- [ ] A **change card** for every single change (today: one card per type of change, with the explanation shared by all items):
+  - **What:** e.g. `invokevirtual Item.getStock()` became `getfield Item.stock`.
+  - **Why it was allowed:** the evidence the decision used, e.g. single implementation (receiver classes considered), field accessible or widened, no static initializer involved.
+  - **Impact:** call sites removed, bytes, and with a profile the estimated calls avoided per run.
+  - **Trade-off:** e.g. stack traces lose the inlined frame.
+- [ ] Cards for **blocked** changes, with "what would unblock it" in place of the impact.
+- [ ] Class summaries with exact per-change bytes (today the sentence uses counts and the class's measured total).
+
+### A2. Impact in units people care about
+
+- [x] **Object layout per instance** when fields are removed (estimate; done in A0). Later: check it against JOL or `-XX:+PrintFieldLayout`, and handle library superclasses' fields.
+- [ ] Classes to load and verify (startup), and interpreter work avoided.
+- [ ] Methods that cross the JIT's inlining thresholds (35 bytes, 325 bytes for hot methods). B1 confirms whether this actually happened at runtime.
+- [ ] **Decompiled Java view** of each method before and after, next to the bytecode.
+
+---
+
+## Part B: from bytecode to machine code
+
+### Background: what each JVM makes available
+
+| Engine | Compilations and inlining | Deoptimizations | Machine code |
+|---|---|---|---|
+| HotSpot C1/C2 | JFR `jdk.Compilation` and `jdk.CompilerInlining` (needs a custom `.jfc`); `-XX:+LogCompilation` XML (diagnostic), which includes failure reasons ("too big", "hot method too big"…) | `jdk.Deoptimization` (JDK 14+), LogCompilation | `-XX:+PrintAssembly` limited with `-XX:CompileCommand=print,…`; needs the `hsdis` disassembler plugin |
+| Graal JIT (`-XX:+UseJVMCICompiler`) | JFR compilation events plus Graal's own options | JFR | PrintAssembly with hsdis (to verify per version); IR graph dumps optional |
+| OpenJ9 | `-Xjit:verbose`, `-Xjit:{method}(traceFull,log=…)` | verbose log | the instruction listing in traceFull logs (different format) |
+| GraalVM Native Image | none (ahead-of-time) | none | disassemble the binary with debug info (later) |
+
+HotSpot annotates each assembly line with its source line and bytecode index, through every inlining level, e.g. `;*getfield stock ; - Item::getStock@1 (line 24) ; - OrderService::order@31 (line 20)`. That chain is what links machine code to bytecode and source. For the optimized jar, Ristretto translates obfuscated names back with its own mapping.
+
+The same method compiles differently depending on the JVM vendor and version, the compiler tier, the CPU architecture and features (AVX2, AVX-512, SVE), the GC (barrier code), compressed oops and compact headers, flags, and the runtime profile. **Every capture stores an environment fingerprint**, and the report never shows machine code without it.
+
+### B1. Runtime observation with JFR and LogCompilation (no hsdis)
+
+- [ ] New module `ristretto-jit`.
+- [ ] `JavaRuntime`: detect a java executable (vendor, version, VM, arch) by running `java -XshowSettings:properties -version`. Option `--runtime /path/to/jdk`, repeatable.
+- [ ] `JitProbe` interface: `jvmArgs(selection)`, `collect(files) → RuntimeProfile`.
+- [ ] `HotSpotProbe`: a JFR `.jfc` enabling compilation, inlining, deoptimization and execution-sample events, plus LogCompilation.
+- [ ] Runner: run the workload against `app.jar` and `app-min.jar`. Alternate the runs, repeat them, and report medians and spread, flagging differences within noise.
+- [ ] Parsers: JFR (`jdk.jfr.consumer`, already used by `Profile`) and LogCompilation XML (StAX).
+- [ ] Model: `CompiledMethod {method, compiler and tier, code size, inlined bytes, inlining tree with reasons, deopts, environment}`.
+- [ ] Report, **JIT overview**: compile time, code-cache use, deoptimizations, time to reach C2 for hot methods, startup and warm-up, all original vs optimized.
+- [ ] Report, **static vs runtime inlining verdicts** per method, e.g.:
+  - "HotSpot already inlined it at runtime: the gain is size and warm-up, not peak speed."
+  - "C2 refused ('hot method too big', 341 B > 325 B); after Ristretto it is 97 B and gets inlined."
+  - New deoptimizations in the optimized version, shown as regressions.
+- [ ] Say when the workload was too short to reach C2, instead of showing C1 code as if it were final.
+- [ ] Extend `report.json` with the runtime data.
+
+### B2. Machine code
+
+- [ ] hsdis: detect an installed copy, and download a published per-OS/arch build if that decision goes through. Never bundle binutils-based (GPL) builds.
+- [ ] Two-phase capture: profile first, then `CompileCommand=print` for the top N methods only.
+- [ ] PrintAssembly parser: blocks per compiled method, entry points, and the bytecode-index, line and inline-scope chain of each instruction. Tolerant to format changes between JDK versions.
+- [ ] Test fixtures with captured output from JDK 21 and 25 on x86_64 and aarch64.
+- [ ] Translate names from the optimized jar back through the mapping.
+- [ ] Method page with three synchronized columns, **Java → bytecode → machine code**: clicking a bytecode instruction highlights its machine instructions and the reverse. Toggles for original/optimized, architecture and compiler.
+- [ ] Legend and highlighting: calls, implicit null checks, bounds checks, safepoint polls, allocation fast paths, GC barriers, vectorized (SIMD) loops, deoptimization traps.
+
+### B3. More runtimes and architectures
+
+- [ ] Several local JDKs in one report.
+- [ ] Docker runtimes, e.g. `--runtime docker:eclipse-temurin:21@linux/arm64`, with QEMU for other architectures. **Never show timings from emulated runs.**
+- [ ] CI matrix on GitHub runners: ubuntu x64, ubuntu arm64, macOS arm64, Windows x64.
+- [ ] `GraalProbe`: Graal JIT, and check that PrintAssembly works with it.
+- [ ] Environment comparison page: for a hot method, code size, whether its loop was vectorized, and the instruction mix per runtime and architecture.
+
+### B4. Later
+
+- [ ] `OpenJ9Probe` and a parser for its trace logs.
+- [ ] JMH integration for benchmark-driven workloads.
+- [ ] Native Image: analysis of the compiled binary.
+- [ ] **Close the loop:** feed C2's inlining failures and the deoptimization data back into Ristretto's inliner, e.g. inline or split methods because C2 rejected them as too big at a hot call site.
+
+---
+
+## Optimizer backlog (from the README)
+
+- [ ] Inline methods that contain try/catch.
+- [ ] Reduce stack map growth after inlining: in kitchen-sink, bytecode of the kept classes shrinks by 380 B, but their stack maps grow by 798 B (445 B → 1.2 KB overall). Likely causes to measure first: the fresh locals that hold the inlined arguments make every later frame in the caller larger (more full frames), and inlined branches add frame entries. Ideas: keep single-use arguments on the operand stack instead of storing them, reuse dead locals, and report frame bytes per inlined call.
+- [ ] Class merging; removing unused arguments; propagating constants through fields.
+- [ ] Line-number mapping for inlined code (as R8 does), so retraced stack traces stay exact.
+- [ ] Maven and Gradle plugins on top of `ristretto-core`.
+- [ ] Multi-release jars and `module-info` handling beyond copying.

@@ -16,6 +16,7 @@ public final class Views {
   public static final List<NavItem> NAV =
       List.of(
           new NavItem("overview", "Overview", "index.html"),
+          new NavItem("changes", "Changes", "changes.html"),
           new NavItem("advice", "Advice", "advice.html"),
           new NavItem("critical", "Critical methods", "critical.html"),
           new NavItem("passes", "Passes", "passes.html"),
@@ -47,12 +48,22 @@ public final class Views {
 
   public record KindCount(String kind, String css, int count) {}
 
+  /** One cause of the size reduction, measured from the class files. */
+  public record SavingRow(String cause, String hint, String bytes, String share, int barPct) {}
+
+  /** One plain-language consequence of the run, e.g. "7 fewer classes to load". */
+  public record ImpactPoint(String value, String text, String href) {}
+
   public record OverviewPage(
       String version,
       String generated,
       List<String> inputs,
       String output,
       List<Metric> headline,
+      List<SavingRow> savings,
+      String savedTotal,
+      List<ImpactPoint> impact,
+      List<ChangeGroup> changeGroups,
       List<BreakdownRow> breakdown,
       String breakdownTotalBefore,
       String breakdownTotalAfter,
@@ -65,6 +76,41 @@ public final class Views {
       String totalTime,
       int warnings,
       List<KindCount> kinds) {}
+
+  // ------------------------------------------------------------------- changes
+
+  /** One change: what it was applied to, what happened, and the specifics. */
+  public record ChangeItem(Link target, String summary, List<String> details, String bytes) {}
+
+  /** All changes of one type, with the explanation shared by all of them. */
+  public record ChangeGroup(
+      String id,
+      String title,
+      String css,
+      String count,
+      String bytes,
+      String what,
+      String whySafe,
+      String effect,
+      String tradeOff,
+      List<ChangeItem> items,
+      int moreItems) {}
+
+  /** Estimated size of one instance before and after, on 64-bit HotSpot. */
+  public record InstanceSizeView(
+      Link cls,
+      String fields,
+      String classic,
+      String classicChange,
+      String compact,
+      String compactChange,
+      String note) {}
+
+  public record ChangesPage(
+      List<ChangeGroup> groups,
+      List<InstanceSizeView> instances,
+      int blocked,
+      List<KindCount> blockedByReason) {}
 
   // -------------------------------------------------------------------- advice
 
@@ -206,6 +252,10 @@ public final class Views {
       String sizeBefore,
       String sizeAfter,
       String sizeChange,
+      String summary,
+      List<ChangeGroup> changeGroups,
+      InstanceSizeView instanceSize,
+      List<EventRow> blocked,
       Link superClass,
       List<Link> interfaces,
       List<Link> subclasses,

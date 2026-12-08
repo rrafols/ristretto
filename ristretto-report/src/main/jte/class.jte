@@ -10,8 +10,38 @@
       @if(!page.newName().isEmpty())<span class="arrow">→</span> <code>${page.newName()}</code>@endif
       <span class="muted">· from ${page.origin()} · ${page.sizeBefore()} → ${page.sizeAfter()}</span> <span class="delta">${page.sizeChange()}</span>
     </p>
+    <p class="summary">${page.summary()}</p>
   </div>
 </section>
+
+@if(!page.changeGroups().isEmpty() || page.instanceSize() != null || !page.blocked().isEmpty())
+<section class="card">
+  <h2>What changed and why</h2>
+  @for(var g : page.changeGroups())
+    @template.changegroup(g = g, open = false, root = "../")
+  @endfor
+  @if(page.instanceSize() != null)
+    <article class="change change-removed">
+      <header><h3><span class="badge removed">Smaller objects</span></h3></header>
+      <p class="change-what">Instance fields were removed, so every object of this class takes less memory. Estimated for 64-bit HotSpot with compressed references; objects are padded to a multiple of 8 bytes.</p>
+      @template.instances(rows = java.util.List.of(page.instanceSize()))
+    </article>
+  @endif
+  @if(!page.blocked().isEmpty())
+    <article class="change change-blocked">
+      <header><h3><span class="badge blocked">Not done</span></h3><span class="change-count">${page.blocked().size()}</span></header>
+      <p class="change-what">Optimizations that were possible in principle but were blocked. See <a href="../advice.html">Advice</a> for how to unblock them.</p>
+      <table class="data compact change-items">
+        <tbody>
+        @for(var b : page.blocked())
+          <tr><td class="target">@template.link(link = b.target())</td><td>${b.summary()}@if(!b.detail().isEmpty())<div class="detail">${b.detail()}</div>@endif</td></tr>
+        @endfor
+        </tbody>
+      </table>
+    </article>
+  @endif
+</section>
+@endif
 
 <div class="grid two">
 <section class="card">

@@ -21,9 +21,17 @@ final class PassDescriptions {
           + " their body. Only calls with a single possible target are inlined, and only when the"
           + " result is legal in the caller and keeps class initialization order. Inlining a"
           + " method returning a constant enables branch folding in the peephole pass.",
+      "inline-methods",
+      "Inlines small methods, and methods called from a single place, into their callers. The"
+          + " arguments are stored in fresh local variables, a null check keeps the"
+          + " NullPointerException of an instance call, and every return becomes a jump to the"
+          + " end. Calls are inlined only when the target is unique, the copied code is legal"
+          + " in the caller, and class initialization order is preserved.",
       "peephole",
       "Local rewrites: branches on constants are folded, values pushed only to be popped are"
-          + " removed, jump chains are shortened, and code that can never run is deleted.",
+          + " removed, integer arithmetic on constants is computed ahead of time, a value stored"
+          + " in a local variable and read only once is used directly, jump chains are"
+          + " shortened, and code that can never run is deleted.",
       "write-only-fields",
       "Fields that are written but never read are removed; the stores become pops, so the"
           + " computed values and their side effects are preserved.",

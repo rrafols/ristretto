@@ -40,6 +40,7 @@ public final class HtmlReport {
         TemplateEngine.createPrecompiled(null, ContentType.Html, HtmlReport.class.getClassLoader());
 
     render(engine, "index.jte", builder.overview(advice), dir.resolve("index.html"));
+    render(engine, "changes.jte", builder.changes(), dir.resolve("changes.html"));
     render(engine, "advice.jte", builder.advice(advice), dir.resolve("advice.html"));
     render(engine, "critical.jte", builder.critical(), dir.resolve("critical.html"));
     render(engine, "passes.jte", builder.passes(), dir.resolve("passes.html"));

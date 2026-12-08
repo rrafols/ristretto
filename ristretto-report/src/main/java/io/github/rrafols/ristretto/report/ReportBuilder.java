@@ -39,9 +39,15 @@ final class ReportBuilder {
   private static final Set<String> OPCODES = new HashSet<>(Arrays.asList(Printer.OPCODES));
 
   private final ReportContext ctx;
+  private final ChangesBuilder changes;
 
   ReportBuilder(ReportContext ctx) {
     this.ctx = ctx;
+    this.changes = new ChangesBuilder(ctx);
+  }
+
+  ChangesPage changes() {
+    return changes.page();
   }
 
   static String kindCss(EventKind k) {
@@ -159,6 +165,7 @@ final class ReportBuilder {
     in.settings().forEach((k, v) -> settings.add(new KeyValue(k, v)));
     int warnings = (int) ctx.events.stream().filter(e -> e.kind() == EventKind.WARNING).count();
     return new OverviewPage(in.toolVersion(), in.generatedAt(), in.inputs(), in.output(), headline,
+        changes.savings(), changes.savedTotal(), changes.impact(), changes.groups(ctx.events, "", false, 0),
         breakdown, Fmt.bytes(before.size()), Fmt.bytes(after.size()), passes, origins,
         advice.stream().limit(5).toList(), advice.size(), settings, phases, Fmt.millis(phaseTotal),
         warnings, kinds(ctx.events));
@@ -472,6 +479,7 @@ final class ReportBuilder {
           JavaNames.methodSignature(cls, m.name, m.desc), added, removedLines, changes, lines));
     }
 
+    InstanceLayout.Change instance = changes.instanceChange(cls);
     List<Link> interfaces = node.interfaces.stream().map(i -> classLink(i, root)).toList();
     List<Link> subclasses = subclasses().getOrDefault(cls, List.of()).stream()
         .map(c -> classLink(c, root)).toList();
@@ -486,6 +494,9 @@ final class ReportBuilder {
         ctx.in.originals().get(cls).origin(), Fmt.bytes(before.size()),
         after == null ? "—" : Fmt.bytes(after.size()),
         after == null ? "−100%" : Fmt.change(before.size(), after.size()),
+        changes.classSummary(cls), changes.groups(ctx.eventsOfClass(cls), root, true, 200),
+        instance == null ? null : changes.instanceView(instance, root),
+        ctx.eventsOfClass(cls).stream().filter(e -> e.kind() == EventKind.BLOCKED).map(e -> row(e, root)).toList(),
         node.superName == null ? null : classLink(node.superName, root), interfaces, subclasses,
         why, nameReason, members, events, diffs);
   }

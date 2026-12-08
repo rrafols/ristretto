@@ -11,7 +11,7 @@
   </div>
   <div class="hero-pills">
     @if(page.adviceCount() > 0)<a class="pill advice" href="advice.html">${page.adviceCount()} recommendations</a>@endif
-    @if(page.warnings() > 0)<a class="pill warning" href="diagnostics.html">${page.warnings()} warnings</a>@endif
+    @if(page.warnings() > 0)<a class="pill warning" href="diagnostics.html">${page.warnings()} ${page.warnings() == 1 ? "warning" : "warnings"}</a>@endif
   </div>
 </section>
 
@@ -25,6 +25,57 @@
     </div>
   @endfor
 </section>
+
+<div class="grid two">
+<section class="card">
+  <h2>Where the savings come from</h2>
+  <p class="muted">${page.savedTotal()}, measured by comparing every class file before and after.</p>
+  @if(page.savings().isEmpty())
+    <p class="empty">The class files did not get smaller.</p>
+  @else
+  <table class="data savings">
+    <tbody>
+    @for(var s : page.savings())
+      <tr>
+        <td><strong>${s.cause()}</strong><div class="hint">${s.hint()}</div></td>
+        <td class="bars"><div class="bar saved" style="width: ${s.barPct()}%"></div></td>
+        <td class="num nowrap ${s.bytes().startsWith("+") ? "grew" : null}"><strong>${s.bytes()}</strong><div class="hint">${s.share()}</div></td>
+      </tr>
+    @endfor
+    </tbody>
+  </table>
+  @endif
+</section>
+
+<section class="card">
+  <h2>What it means</h2>
+  @if(page.impact().isEmpty())
+    <p class="empty">Nothing changed.</p>
+  @else
+  <ul class="impact">
+    @for(var p : page.impact())
+      <li><a href="${p.href()}"><strong>${p.value()}</strong></a> ${p.text()}</li>
+    @endfor
+  </ul>
+  @endif
+</section>
+</div>
+
+@if(!page.changeGroups().isEmpty())
+<section class="card">
+  <h2>Changes by type</h2>
+  <div class="change-grid">
+  @for(var g : page.changeGroups())
+    <a class="change-tile" href="changes.html#${g.id()}">
+      <span class="badge ${g.css()}">${g.title()}</span>
+      <span class="change-count">${g.count()}</span>
+      <span class="hint">${g.what()}</span>
+    </a>
+  @endfor
+  </div>
+  <p><a href="changes.html">Why each change was safe, and what it costs →</a></p>
+</section>
+@endif
 
 <div class="grid two">
 <section class="card">

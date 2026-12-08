@@ -83,7 +83,7 @@ class RistrettoTest {
         .report(dir.resolve("report")));
     Path report = dir.resolve("report");
     assertThat(r.reportIndex()).exists();
-    for (String page : List.of("advice.html", "critical.html", "passes.html", "explorer.html",
+    for (String page : List.of("changes.html", "advice.html", "critical.html", "passes.html", "explorer.html",
         "removed.html", "keep.html", "mapping.html", "diagnostics.html", "data/search.js",
         "assets/style.css", "assets/app.js", "classes/app.Calculator.html")) {
       assertThat(report.resolve(page)).as(page).exists();
@@ -95,6 +95,17 @@ class RistrettoTest {
     assertThat(json.get("summary")).isNotNull();
     assertThat(Files.readString(report.resolve("removed.html"))).contains("app.Legacy");
     assertThat(Files.readString(report.resolve("classes/app.Calculator.html"))).contains("unused()");
+
+    // What changed, why, and what it was worth.
+    String overview = Files.readString(report.resolve("index.html"));
+    assertThat(overview).contains("Where the savings come from", "Unused classes removed",
+        "What it means", "fewer class");
+    String changes = Files.readString(report.resolve("changes.html"));
+    assertThat(changes).contains("Unused code removed", "Why it was safe", "Trade-off", "app.Legacy");
+    assertThat(Files.readString(report.resolve("classes/app.Calculator.html")))
+        .contains("class=\"summary\">Calculator:", "unused method", "What changed and why");
+    assertThat(Files.readString(report.resolve("classes/app.Legacy.html")))
+        .contains("Legacy was removed, saving");
   }
 
   @Test
