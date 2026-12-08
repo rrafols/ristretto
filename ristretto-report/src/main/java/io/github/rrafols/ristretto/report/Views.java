@@ -116,7 +116,18 @@ public final class Views {
       List<ChangeGroup> groups,
       List<InstanceSizeView> instances,
       int blocked,
-      List<KindCount> blockedByReason) {}
+      List<BlockedGroup> blockedGroups) {}
+
+  /**
+   * Optimizations blocked for one reason: what staying blocked costs and what would unblock them,
+   * with every item and its own explanation.
+   */
+  public record BlockedGroup(
+      String id, String code, String label, int count, String effect, String unblock,
+      List<BlockedItem> items, int moreItems) {}
+
+  /** One blocked optimization: the item, what was not done, and why (one line per fact). */
+  public record BlockedItem(Link target, String summary, List<String> why) {}
 
   // ------------------------------------------------------------------- runtime
 
@@ -328,7 +339,7 @@ public final class Views {
       String summary,
       List<ChangeGroup> changeGroups,
       InstanceSizeView instanceSize,
-      List<EventRow> blocked,
+      List<BlockedGroup> blocked,
       List<JitMethodRow> runtimeMethods,
       List<ClassStepRow> sizeSteps,
       Link superClass,

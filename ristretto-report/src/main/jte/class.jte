@@ -27,19 +27,9 @@
       @template.instances(rows = java.util.List.of(page.instanceSize()))
     </article>
   @endif
-  @if(!page.blocked().isEmpty())
-    <article class="change change-blocked">
-      <header><h3><span class="badge blocked">Not done</span></h3><span class="change-count">${page.blocked().size()}</span></header>
-      <p class="change-what">Optimizations that were possible in principle but were blocked. See <a href="../advice.html">Advice</a> for how to unblock them.</p>
-      <table class="data compact change-items">
-        <tbody>
-        @for(var b : page.blocked())
-          <tr><td class="target">@template.link(link = b.target())</td><td>${b.summary()}@if(!b.detail().isEmpty())<div class="detail">${b.detail()}</div>@endif</td></tr>
-        @endfor
-        </tbody>
-      </table>
-    </article>
-  @endif
+  @for(var g : page.blocked())
+    @template.blockedgroup(g = g, root = "../")
+  @endfor
 </section>
 @endif
 

@@ -552,7 +552,7 @@ final class ReportBuilder {
         after == null ? "−100%" : Fmt.change(before.size(), after.size()),
         changes.classSummary(cls), changes.groups(ctx.eventsOfClass(cls), root, true, 200),
         instance == null ? null : changes.instanceView(instance, root),
-        ctx.eventsOfClass(cls).stream().filter(e -> e.kind() == EventKind.BLOCKED).map(e -> row(e, root)).toList(),
+        changes.blockedGroups(ctx.eventsOfClass(cls), root, 200),
         runtime.classMethods(cls, root),
         steps.classSteps(cls),
         node.superName == null ? null : classLink(node.superName, root), interfaces, subclasses,

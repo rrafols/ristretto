@@ -12,6 +12,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
@@ -305,20 +306,14 @@ final class AdviceEngine {
                 + " direct field access in callers from other classes.",
             "Each call keeps the cost of a method invocation in the interpreter and the bytes of"
                 + " the accessor method.",
-            "Add -allowaccessmodification (or --allow-access-modification) so Ristretto may widen"
-                + " the field's access and inline the accessor: it only matters to code that"
-                + " inspects modifiers by reflection. Without it, nested classes compiled for Java"
-                + " 11+ are nestmates and can still be inlined, and package-private fields can be"
-                + " inlined within their package.",
+            BlockedCatalog.of("inline.field-not-accessible").unblock(),
             ids(list));
         case "inline.class-init" -> add("low", "Inlining",
             list.size() + " method(s) not inlined because of static initializers",
             "Calling these static methods may trigger class initialization, so the call cannot be"
                 + " removed without changing when that code runs.",
             "Static initializers also slow down startup and make code order-dependent.",
-            "Prefer compile-time constants (static final primitives or Strings, which javac"
-                + " inlines), or move state that needs initialization into a separate holder"
-                + " class.",
+            BlockedCatalog.of("inline.class-init").unblock(),
             ids(list));
         case "inline.polymorphic", "inline.interface-call" -> add("info", "Inlining",
             list.size() + " trivial method(s) are called polymorphically",
@@ -335,9 +330,7 @@ final class AdviceEngine {
             "Small or single-use methods are copied into their callers, but these use private"
                 + " fields, private methods or lambdas of their own class.",
             "Each call keeps its invocation cost, and the method cannot be removed.",
-            "Add -allowaccessmodification so private fields can be widened when needed. Private"
-                + " methods and lambdas are never widened: moving the logic into the class that"
-                + " uses it, or making the helper static and package-private, helps.",
+            BlockedCatalog.of("inline.inaccessible").unblock(),
             ids(list));
         case "inline.has-handlers" -> add("info", "Inlining",
             list.size() + " method(s) with try/catch not inlined into a constructor call",
@@ -346,29 +339,28 @@ final class AdviceEngine {
                 + " stack, so Ristretto moves the waiting values to locals first; an object whose"
                 + " constructor has not run cannot be moved, so these calls stay.",
             "Each call keeps its invocation cost.",
-            "Compute the argument into a local variable first if you want them inlined; the JIT"
-                + " inlines hot methods at runtime regardless.",
+            BlockedCatalog.of("inline.has-handlers").unblock(),
             ids(list));
         case "inline.caller-too-large" -> add("medium", "Inlining",
             list.size() + " inlining(s) skipped to keep callers compilable",
             "Inlining would have made the caller larger than the JIT compiles comfortably"
                 + " (HotSpot does not compile methods over 8000 bytes of bytecode).",
             "Very large methods run interpreted or are optimized poorly.",
-            "Split the large callers listed below into smaller methods.",
+            BlockedCatalog.of("inline.caller-too-large").unblock(),
             ids(list));
         case "inline.huge-caller" -> add("info", "Inlining",
             list.size() + " call(s) not inlined to keep the caller compilable",
             "Inlining them would have made the caller larger than 8000 bytes of bytecode, the size"
                 + " above which HotSpot never compiles a method (HugeMethodLimit).",
             "None: the calls stay as they are.",
-            "Very large methods are worth splitting anyway; the JIT optimizes smaller methods better.",
+            BlockedCatalog.of("inline.huge-caller").unblock(),
             ids(list));
         case "inline.hot-inline-limit" -> add("info", "Inlining",
             list.size() + " call(s) not inlined to keep the caller under C2's inlining limit",
             "With --level speed, Ristretto does not grow a method past 325 bytes of bytecode"
                 + " (FreqInlineSize) if it was below: C2 would stop inlining it into its callers.",
             "None: the calls stay, and C2 can still inline them itself at hot call sites.",
-            "Nothing to do. --level balanced inlines them.",
+            BlockedCatalog.of("inline.hot-inline-limit").unblock(),
             ids(list));
         case "inline.has-loop" -> add("info", "Inlining",
             list.size() + " method(s) with loops left as calls",
@@ -377,7 +369,7 @@ final class AdviceEngine {
                 + " (on-stack replacement), together with the caller's colder code; on the"
                 + " hot-path example that caused deoptimizations and made the program 8% slower.",
             "None at runtime. The methods stay in the output, so it is a little larger.",
-            "Nothing to do. --level size inlines them anyway when size matters more.",
+            BlockedCatalog.of("inline.has-loop").unblock(),
             ids(list));
         case "inline.loop-in-expression" -> add("low", "Inlining",
             list.size() + " method(s) with loops not inlined into a constructor call",
@@ -387,12 +379,16 @@ final class AdviceEngine {
                 + " (HotSpot cannot compile a loop on the stack, OSR, otherwise). An object whose"
                 + " constructor has not run yet cannot be moved to a local, so these calls stay.",
             "Each call keeps its invocation cost, which is small next to the loop it runs.",
-            "If you want them inlined, compute the argument into a local variable first"
-                + " (int primes = countPrimes(n); new Result(primes)). Otherwise nothing to do.",
+            BlockedCatalog.of("inline.loop-in-expression").unblock(),
             ids(list));
-        default -> add("info", "Inlining", list.size() + " inlining opportunities were blocked",
-            "Reason: " + reason, "See each event for details.", "See each event for details.",
-            ids(list));
+        default -> {
+          BlockedCatalog.Entry c = BlockedCatalog.of(reason);
+          add("info", "Inlining", list.size() + " method(s) not inlined: " + c.label().toLowerCase(Locale.ROOT),
+              list.get(0).detail().lines().findFirst().orElse(c.label()),
+              c.effect(),
+              c.unblock(),
+              ids(list));
+        }
       }
     });
   }

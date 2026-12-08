@@ -275,6 +275,11 @@ details.explain > summary { color: var(--accent); font-size: .9rem; }
 details.explain dl { display: grid; grid-template-columns: max-content 1fr; gap: .35rem 1rem; margin: .5rem 0 0; padding: .7rem .9rem; background: var(--surface-2); border-radius: 8px; font-size: .92rem; max-width: 110ch; }
 details.explain dt { font-weight: 600; }
 details.explain dd { margin: 0; }
+dl.blocked-explain { display: grid; grid-template-columns: max-content 1fr; gap: .35rem 1rem; margin: .5rem 0 .6rem; padding: .7rem .9rem; background: var(--surface-2); border-radius: 8px; font-size: .92rem; max-width: 110ch; }
+dl.blocked-explain dt { font-weight: 600; }
+dl.blocked-explain dd { margin: 0; }
+.change-blocked h3 { font-size: 1rem; }
+p.reason-code { font-size: .8rem; margin: .4rem 0 0; }
 table.change-items { margin-top: .3rem; }
 ul.item-details { margin: .2rem 0 0; padding-left: 1.1rem; color: var(--muted); font-size: .86rem; }
 details.evidence { margin-top: .25rem; font-size: .86rem; }

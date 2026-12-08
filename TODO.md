@@ -39,7 +39,7 @@ What is still missing is attribution **per pass** and per-change evidence beyond
   - **Why it was allowed:** the evidence the decision used, e.g. single implementation (receiver classes considered), field accessible or widened, no static initializer involved.
   - **Impact:** call sites removed, bytes, and with a profile the estimated calls avoided per run.
   - **Trade-off:** e.g. stack traces lose the inlined frame.
-- [ ] Cards for **blocked** changes, with "what would unblock it" in place of the impact.
+- [x] Cards for **blocked** changes, grouped by reason, with what it costs and what would unblock it (`BlockedCatalog`, shared with the Advice page), on the Changes and class pages. Every blocked reason code now has its own advice.
 - [ ] Class summaries with exact per-change bytes (today the sentence uses counts and the class's measured total).
 
 ### A2. Impact in units people care about

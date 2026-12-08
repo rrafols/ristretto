@@ -6,12 +6,13 @@ import io.github.rrafols.ristretto.journal.Ids;
 import io.github.rrafols.ristretto.journal.JavaNames;
 import io.github.rrafols.ristretto.journal.TargetKind;
 import io.github.rrafols.ristretto.report.ChangeCatalog.Group;
+import io.github.rrafols.ristretto.report.Views.BlockedGroup;
+import io.github.rrafols.ristretto.report.Views.BlockedItem;
 import io.github.rrafols.ristretto.report.Views.ChangeGroup;
 import io.github.rrafols.ristretto.report.Views.ChangeItem;
 import io.github.rrafols.ristretto.report.Views.ChangesPage;
 import io.github.rrafols.ristretto.report.Views.ImpactPoint;
 import io.github.rrafols.ristretto.report.Views.InstanceSizeView;
-import io.github.rrafols.ristretto.report.Views.KindCount;
 import io.github.rrafols.ristretto.report.Views.Link;
 import io.github.rrafols.ristretto.report.Views.SavingRow;
 import java.util.ArrayList;
@@ -72,18 +73,34 @@ final class ChangesBuilder {
   ChangesPage page() {
     List<ChangeGroup> groups = groups(ctx.events, "", false, MAX_ITEMS);
     List<InstanceSizeView> instances = instanceChanges().stream().map(c -> instanceView(c, "")).toList();
-    Map<String, Integer> blocked = new LinkedHashMap<>();
-    for (Event e : ctx.events) {
+    List<BlockedGroup> blocked = blockedGroups(ctx.events, "", MAX_ITEMS);
+    int blockedTotal = blocked.stream().mapToInt(BlockedGroup::count).sum();
+    return new ChangesPage(groups, instances, blockedTotal, blocked);
+  }
+
+  /** Blocked optimizations grouped by reason, the most frequent first. */
+  List<BlockedGroup> blockedGroups(List<Event> events, String root, int maxItems) {
+    Map<String, List<Event>> byReason = new LinkedHashMap<>();
+    for (Event e : events) {
       if (e.kind() == EventKind.BLOCKED) {
-        blocked.merge(e.reasonCode(), 1, Integer::sum);
+        byReason.computeIfAbsent(e.reasonCode(), k -> new ArrayList<>()).add(e);
       }
     }
-    List<KindCount> byReason = new ArrayList<>();
-    blocked.entrySet().stream()
-        .sorted(Map.Entry.<String, Integer>comparingByValue().reversed())
-        .forEach(e -> byReason.add(new KindCount(e.getKey(), "blocked", e.getValue())));
-    int blockedTotal = blocked.values().stream().mapToInt(Integer::intValue).sum();
-    return new ChangesPage(groups, instances, blockedTotal, byReason);
+    List<BlockedGroup> out = new ArrayList<>();
+    byReason.entrySet().stream()
+        .sorted(Comparator.comparingInt((Map.Entry<String, List<Event>> e) -> -e.getValue().size())
+            .thenComparing(Map.Entry::getKey))
+        .forEach(e -> {
+          BlockedCatalog.Entry c = BlockedCatalog.of(e.getKey());
+          List<BlockedItem> items = e.getValue().stream().limit(maxItems)
+              .map(ev -> new BlockedItem(ctx.link(ev.target().id(), root), ev.summary(),
+                  ev.detail().lines().map(String::strip).filter(l -> !l.isEmpty()).toList()))
+              .toList();
+          out.add(new BlockedGroup("blocked-" + e.getKey().replace('.', '-'), e.getKey(), c.label(),
+              e.getValue().size(), c.effect(), c.unblock(), items,
+              Math.max(0, e.getValue().size() - maxItems)));
+        });
+    return out;
   }
 
   /**

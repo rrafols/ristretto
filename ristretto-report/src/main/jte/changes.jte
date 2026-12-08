@@ -32,8 +32,10 @@
 @if(page.blocked() > 0)
 <section class="card" id="blocked">
   <h2>Not done</h2>
-  <p>${page.blocked()} optimizations were possible in principle but something prevented them. The <a href="advice.html">Advice</a> page explains each reason and how to unblock it.</p>
-  <p>@for(var k : page.blockedByReason())<span class="badge blocked">${k.count()} × ${k.kind()}</span> @endfor</p>
+  <p>${page.blocked()} optimizations were possible in principle but something prevented them. Grouped by reason, each with what it costs and what would unblock it; the <a href="advice.html">Advice</a> page ranks them.</p>
+  @for(var g : page.blockedGroups())
+    @template.blockedgroup(g = g)
+  @endfor
 </section>
 @endif
 `)
