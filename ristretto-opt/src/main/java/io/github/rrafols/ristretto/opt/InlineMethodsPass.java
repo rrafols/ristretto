@@ -62,6 +62,12 @@ import org.objectweb.asm.tree.analysis.SourceValue;
  */
 public final class InlineMethodsPass implements Pass {
 
+  /** HotSpot's HugeMethodLimit: methods with more bytecode are never compiled. */
+  static final int HUGE_METHOD_LIMIT = 8000;
+
+  /** HotSpot's FreqInlineSize: C2 does not inline larger methods, even at hot call sites. */
+  static final int FREQ_INLINE_SIZE = 325;
+
   /**
    * Limits per optimization level. {@code loops}: whether callees with a loop are inlined. Their
    * call costs nothing next to the loop, and inlined, the loop can only be compiled as part of the
@@ -304,6 +310,20 @@ public final class InlineMethodsPass implements Pass {
       return "inline.class-init|Calling it may run the static initializer of "
           + JavaNames.className(owner.originalName())
           + "; inlining could change when that code runs.";
+    }
+    // HotSpot's limits are in bytes of bytecode: never make a method too big to compile, and at
+    // --level speed do not push a method that C2 could inline at hot call sites past that size.
+    int callerBytes = io.github.rrafols.ristretto.model.CodeSize.instructions(m);
+    int grown = callerBytes + io.github.rrafols.ristretto.model.CodeSize.instructions(callee) + 16;
+    if (grown > HUGE_METHOD_LIMIT) {
+      return "inline.huge-caller|The caller would grow past 8000 bytes of bytecode, and HotSpot"
+          + " never compiles methods that large (HugeMethodLimit).";
+    }
+    if (ctx.level() == io.github.rrafols.ristretto.config.OptimizationLevel.SPEED
+        && callerBytes <= FREQ_INLINE_SIZE && grown > FREQ_INLINE_SIZE) {
+      return "inline.hot-inline-limit|The caller would grow past 325 bytes of bytecode"
+          + " (FreqInlineSize), and C2 would stop inlining it into its own callers at hot call"
+          + " sites (--level speed keeps it below).";
     }
     if (realSize(m) + realSize(callee) > limits.callerMax()) {
       return "inline.caller-too-large|The caller would grow beyond "

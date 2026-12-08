@@ -352,6 +352,20 @@ final class AdviceEngine {
             "Very large methods run interpreted or are optimized poorly.",
             "Split the large callers listed below into smaller methods.",
             ids(list));
+        case "inline.huge-caller" -> add("info", "Inlining",
+            list.size() + " call(s) not inlined to keep the caller compilable",
+            "Inlining them would have made the caller larger than 8000 bytes of bytecode, the size"
+                + " above which HotSpot never compiles a method (HugeMethodLimit).",
+            "None: the calls stay as they are.",
+            "Very large methods are worth splitting anyway; the JIT optimizes smaller methods better.",
+            ids(list));
+        case "inline.hot-inline-limit" -> add("info", "Inlining",
+            list.size() + " call(s) not inlined to keep the caller under C2's inlining limit",
+            "With --level speed, Ristretto does not grow a method past 325 bytes of bytecode"
+                + " (FreqInlineSize) if it was below: C2 would stop inlining it into its callers.",
+            "None: the calls stay, and C2 can still inline them itself at hot call sites.",
+            "Nothing to do. --level balanced inlines them.",
+            ids(list));
         case "inline.has-loop" -> add("info", "Inlining",
             list.size() + " method(s) with loops left as calls",
             "These methods contain a loop, so calling them costs little next to the work they do."

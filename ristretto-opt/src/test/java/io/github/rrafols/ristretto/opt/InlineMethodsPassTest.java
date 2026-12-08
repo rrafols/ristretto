@@ -120,6 +120,32 @@ class InlineMethodsPassTest {
     }
   }
 
+  @Test
+  void speedKeepsSmallCallersUnderC2sInliningLimit() throws Throwable {
+    // run: 30 statements of 10 bytes each, just under 325 bytes; work adds about 50.
+    StringBuilder caller = new StringBuilder();
+    for (int i = 0; i < 30; i++) {
+      caller.append("a = a * 1000 + ").append(2000 + i).append(";");
+    }
+    StringBuilder callee = new StringBuilder();
+    for (int i = 0; i < 5; i++) {
+      callee.append("a = a * 1000 + ").append(3000 + i).append(";");
+    }
+    String src = """
+        package p;
+        public class Main {
+          private static int work(int a) { %s return a; }
+          public static int run(int a) { %s return work(a) + 1; }
+        }""".formatted(callee, caller);
+    Fixture speed = Fixture.of(KEEP, OptimizationLevel.SPEED, "p/Main.java", src);
+    speed.run(new InlineMethodsPass());
+    speed.flush();
+    assertThat(speed.events(EventKind.BLOCKED, "inline.hot-inline-limit")).hasSize(1);
+    Fixture balanced = Fixture.of(KEEP, OptimizationLevel.BALANCED, "p/Main.java", src);
+    balanced.run(new InlineMethodsPass());
+    assertThat(balanced.opcodes("p/Main", "run")).doesNotContain(Opcodes.INVOKESTATIC);
+  }
+
   private static java.util.List<Integer> stackAtBackwardJumps(org.objectweb.asm.tree.MethodNode m)
       throws Exception {
     var frames = new org.objectweb.asm.tree.analysis.Analyzer<>(
