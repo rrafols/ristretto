@@ -97,7 +97,7 @@ First version done: `--jit-asm N` prints the N busiest methods in each version (
 
 ### B3. More runtimes and architectures
 
-- [ ] Several local JDKs in one report.
+- [x] Several local JDKs in one report (repeat `--runtime`; checked with JDK 21 and 27).
 - [ ] Docker runtimes, e.g. `--runtime docker:eclipse-temurin:21@linux/arm64`, with QEMU for other architectures. **Never show timings from emulated runs.**
 - [x] CI matrix on GitHub runners (`.github/workflows/runtime-matrix.yml`): Linux x64 (JDK 21 and 25), Linux arm64, macOS arm64, Windows x64. Runs the examples with `--jit`, writes the verdicts to the job summary and keeps each report with its JFR recordings. Manual, weekly, and on optimizer changes.
 - [ ] A page that compares the matrix's reports side by side (one runtime section per OS/arch/JDK).
