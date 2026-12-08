@@ -317,6 +317,16 @@ final class AdviceEngine {
             "Very large methods run interpreted or are optimized poorly.",
             "Split the large callers listed below into smaller methods.",
             ids(list));
+        case "inline.loop-in-expression" -> add("low", "Inlining",
+            list.size() + " method(s) with loops not inlined into an expression",
+            "These methods contain a loop and are called in the middle of an expression, e.g."
+                + " total += countPrimes(n). Inlined there, the loop would run while other values"
+                + " wait on the operand stack, and HotSpot cannot compile such a loop on the stack"
+                + " (OSR): it would run interpreted.",
+            "Each call keeps its invocation cost, which is small next to the loop it runs.",
+            "If you want them inlined, assign the result to a local variable first"
+                + " (int primes = countPrimes(n); total += primes;). Otherwise nothing to do.",
+            ids(list));
         default -> add("info", "Inlining", list.size() + " inlining opportunities were blocked",
             "Reason: " + reason, "See each event for details.", "See each event for details.",
             ids(list));

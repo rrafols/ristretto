@@ -7,7 +7,7 @@ This document is for contributors. It explains how a run flows through the modul
 `Ristretto.run(options)` in `ristretto-core` drives one run:
 
 ```
-configuration ─► load ─► keep rules ─► shrink ─► optimize (rounds) ─► make final ─► strip ─► mangle ─► write ─► verify ─► report
+configuration ─► load ─► keep rules ─► shrink ─► optimize (rounds) ─► make final ─► strip ─► mangle ─► write ─► verify ─► [runtime] ─► report
                   │                      ▲                 │
                   │                      └── shrink again ◄┘   (after every round)
                   └── metrics, profile
@@ -20,7 +20,8 @@ configuration ─► load ─► keep rules ─► shrink ─► optimize (round
 5. **Optimize** (`ristretto-opt`): rounds of `inline-trivial`, `inline-methods`, `peephole` and `write-only-fields`, each followed by shrinking, until nothing changes or the round limit is reached. Round 1 also runs `assume-no-side-effects`. Findings that a later round may resolve (e.g. "not inlined because…") are *deferred*. `ReportBlockedPass` journals the ones that still hold at the end.
 6. **Finish**: `make-final`, then `strip-attributes`, then `mangle` (`ristretto-mangle`), which renames everything in one `ClassRemapper` pass and rewrites service files and the manifest.
 7. **Write and verify**: frames are recomputed only for classes whose code changed. The output goes through ASM's `SimpleVerifier`, using a hierarchy built from the pool.
-8. **Report** (`ristretto-report`): built from the `ReportInput`, which holds original bytes, final bytes, the journal, reachability, keep info, mapping, metrics and profile.
+8. **Runtime** (`ristretto-jit`, only with `--jit`): `JitRunner` runs the original and the written output on each `JavaRuntime`, alternating timed runs, then one JFR run per version with `ristretto.jfc` (which turns on `jdk.CompilerInlining`). `JfrJitParser` reads each recording into a `JitRecording`, mapping optimized names back to original ids (`MethodNames`). `JitAnalysis` compares the two sides and produces findings, which are also journaled. It gets the static facts it needs (what was inlined, what was removed) from the journal.
+9. **Report** (`ristretto-report`): built from the `ReportInput`, which holds original bytes, final bytes, the journal, reachability, keep info, mapping, metrics, profile and the runtime comparison.
 
 ## Core ideas
 
@@ -43,8 +44,9 @@ Implicit pins use the narrowest flag that preserves behavior.
 
 ```
 journal ◄── model ◄── analysis ◄── opt ◄── mangle ◄── report ◄── core ◄── cli
-              ▲          ▲
-           config ───────┘                   testkit (tests only)
+  ▲           ▲          ▲                              │
+  │        config ───────┘                              │    testkit (tests only)
+  └──────────────────── jit ◄───────────────────────────┘
 ```
 
 ## Adding an optimization pass
@@ -57,7 +59,7 @@ journal ◄── model ◄── analysis ◄── opt ◄── mangle ◄─
 
 ## The report
 
-The templates are [jte](https://jte.gg) files in `ristretto-report/src/main/jte`, precompiled at build time, so there is no template engine work at runtime. `ReportBuilder` turns the `ReportInput` into view records (`Views`); `ChangesBuilder` builds the impact and change explanations. Sizes shown as exact are measured by parsing the original and final class files (`ClassFileStats`, `InstanceLayout`); per-event byte counts are the passes' estimates and are shown with ≈. `HtmlReport` renders the pages, copies `assets/` and writes `data/search.js` (class search) and `report.json`. All links are relative, so the report works from `file://` and can be zipped or published as is. The core tests check that no link is broken.
+The templates are [jte](https://jte.gg) files in `ristretto-report/src/main/jte`, precompiled at build time, so there is no template engine work at runtime. `ReportBuilder` turns the `ReportInput` into view records (`Views`); `ChangesBuilder` builds the impact and change explanations. Sizes shown as exact are measured by parsing the original and final class files (`ClassFileStats`, `InstanceLayout`); per-event byte counts are the passes' estimates and are shown with ≈. `HtmlReport` renders the pages, copies `assets/` and writes `data/search.js` (class search) and `report.json`. `RuntimeBuilder` builds the Runtime page. `Charts` draws the charts as inline SVG at report time: colors come from `--viz-*` CSS variables (light and dark), gray means original, blue optimized, red an increase, and every mark has a `data-tip` that `app.js` shows on hover and focus. All links are relative, so the report works from `file://` and can be zipped or published as is. The core tests check that no link is broken.
 
 ## Not done yet (good places to contribute)
 

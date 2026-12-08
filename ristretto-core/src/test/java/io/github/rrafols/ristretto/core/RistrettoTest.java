@@ -83,7 +83,7 @@ class RistrettoTest {
         .report(dir.resolve("report")));
     Path report = dir.resolve("report");
     assertThat(r.reportIndex()).exists();
-    for (String page : List.of("changes.html", "advice.html", "critical.html", "passes.html", "explorer.html",
+    for (String page : List.of("changes.html", "advice.html", "critical.html", "runtime.html", "passes.html", "explorer.html",
         "removed.html", "keep.html", "mapping.html", "diagnostics.html", "data/search.js",
         "assets/style.css", "assets/app.js", "classes/app.Calculator.html")) {
       assertThat(report.resolve(page)).as(page).exists();

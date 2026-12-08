@@ -6,13 +6,14 @@ Roadmap for two goals:
 
 Suggested order: **A1 → B1 → A2 → B2 → B3 → B4**. A1 and B1 need no native tools and already answer "did this change matter at runtime?".
 
-## Open decisions
+## Decisions
 
-- [ ] **Workload:** how does Ristretto exercise the program for runtime data? Main class with arguments, a script, JMH benchmarks, or all three?
-- [ ] **hsdis:** publish our own permissively licensed builds (Capstone or LLVM backend, per OS/arch, built in CI), or only detect one the user installed?
-- [ ] **First engines:** HotSpot C1/C2 plus Graal JIT first, OpenJ9 later?
-- [ ] **Architectures:** local runtimes and Docker/QEMU only, or also a CI matrix that publishes reports per architecture?
-- [ ] **Decompiled view:** is a decompiler dependency OK (Vineflower likely; confirm its license)?
+- [x] **Workload:** a main class with arguments (`--main`, `--jit-args`, `--jit-jvm-arg`). Scripts and JMH can come later.
+- [x] **hsdis:** only detect a copy the user installed.
+- [x] **Engines:** HotSpot C1/C2 first, then Graal JIT, then OpenJ9.
+- [x] **Architectures:** local JDKs (`--runtime`, repeatable) first, then a CI matrix.
+- [x] **Decompiled view:** Vineflower, as an optional dependency (confirm its license when adding it).
+- [x] The runtime layer is opt-in (`--jit`) and lives in its own module, `ristretto-jit`.
 
 ---
 
@@ -64,22 +65,20 @@ HotSpot annotates each assembly line with its source line and bytecode index, th
 
 The same method compiles differently depending on the JVM vendor and version, the compiler tier, the CPU architecture and features (AVX2, AVX-512, SVE), the GC (barrier code), compressed oops and compact headers, flags, and the runtime profile. **Every capture stores an environment fingerprint**, and the report never shows machine code without it.
 
-### B1. Runtime observation with JFR and LogCompilation (no hsdis)
+### B1. Runtime observation with JFR (no hsdis): done
 
-- [ ] New module `ristretto-jit`.
-- [ ] `JavaRuntime`: detect a java executable (vendor, version, VM, arch) by running `java -XshowSettings:properties -version`. Option `--runtime /path/to/jdk`, repeatable.
-- [ ] `JitProbe` interface: `jvmArgs(selection)`, `collect(files) → RuntimeProfile`.
-- [ ] `HotSpotProbe`: a JFR `.jfc` enabling compilation, inlining, deoptimization and execution-sample events, plus LogCompilation.
-- [ ] Runner: run the workload against `app.jar` and `app-min.jar`. Alternate the runs, repeat them, and report medians and spread, flagging differences within noise.
-- [ ] Parsers: JFR (`jdk.jfr.consumer`, already used by `Profile`) and LogCompilation XML (StAX).
-- [ ] Model: `CompiledMethod {method, compiler and tier, code size, inlined bytes, inlining tree with reasons, deopts, environment}`.
-- [ ] Report, **JIT overview**: compile time, code-cache use, deoptimizations, time to reach C2 for hot methods, startup and warm-up, all original vs optimized.
-- [ ] Report, **static vs runtime inlining verdicts** per method, e.g.:
-  - "HotSpot already inlined it at runtime: the gain is size and warm-up, not peak speed."
-  - "C2 refused ('hot method too big', 341 B > 325 B); after Ristretto it is 97 B and gets inlined."
-  - New deoptimizations in the optimized version, shown as regressions.
-- [ ] Say when the workload was too short to reach C2, instead of showing C1 code as if it were final.
-- [ ] Extend `report.json` with the runtime data.
+- [x] Module `ristretto-jit`; `JavaRuntime` detects a JDK with `-XshowSettings:properties -version`; `--runtime` is repeatable.
+- [x] `JitRunner`: alternating timed runs without recording (median, spread, noise threshold of max(5%, spread)), then one JFR run per version with `ristretto.jfc`. Outputs and exit codes must match.
+- [x] `JfrJitParser`: compilations, failures, inlining decisions with reasons, deoptimizations, CPU samples, compiler statistics and the environment fingerprint (JVM, CPU, OS, GC, compressed oops, compact headers, tiered/JVMCI, flags). Optimized names are mapped back to original ids.
+- [x] `JitAnalysis`: findings (slower/faster beyond noise, output differs, new compile failures with an explanation, lost C2, new deoptimizations, inlining C2 no longer does, workload too short for C2) and static vs runtime inlining verdicts (already / refused / partly / C1 only / cold).
+- [x] Report: Runtime page, an "At runtime" card on the overview and on class pages, findings journaled; `report.json` has the runtime data.
+- [x] Charts (inline SVG): timing per run, compilation timeline per method (original vs optimized), savings waterfall, before/after breakdown, critical methods.
+- [ ] Skipped: LogCompilation. `jdk.CompilerInlining` already gives the inlining tree with reasons; add LogCompilation only if B2 needs inline scopes it lacks.
+- [ ] A `JitProbe` interface, to add when a second engine (Graal, OpenJ9) arrives.
+- [ ] Warm-up view: time to reach C2 for hot methods as its own chart, plus startup-only runs.
+
+What B1 already found: inlining a method that contains a loop into the middle of an expression leaves values on the operand stack during the loop. HotSpot then cannot compile that loop on the stack (OSR) and it runs interpreted: a 4× slowdown on the hot-path example. The inliner now refuses that case (`inline.loop-in-expression`).
+- [ ] Inliner: spill the waiting stack values to locals before the inlined loop instead of refusing to inline.
 
 ### B2. Machine code
 

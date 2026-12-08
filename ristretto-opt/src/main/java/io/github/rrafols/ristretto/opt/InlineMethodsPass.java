@@ -291,7 +291,65 @@ public final class InlineMethodsPass implements Pass {
     if (!returnsWithCleanStack(owner, callee)) {
       return "inline.dirty-stack|It returns with extra values on the operand stack.";
     }
+    if (hasLoop(callee) && valuesBelowArguments(caller, m, call) != 0) {
+      return "inline.loop-in-expression|It contains a loop, and the call is part of a larger"
+          + " expression, so other values wait on the operand stack while it runs. HotSpot cannot"
+          + " compile a loop on the stack (OSR) while values wait there, so once inlined the"
+          + " loop would stay interpreted until the whole method is compiled.";
+    }
     return null;
+  }
+
+  /** True if the method has a backward jump: a loop. */
+  static boolean hasLoop(MethodNode m) {
+    Map<LabelNode, Integer> position = new HashMap<>();
+    int index = 0;
+    for (AbstractInsnNode i : m.instructions) {
+      if (i instanceof LabelNode l) {
+        position.put(l, index);
+      }
+      index++;
+    }
+    index = 0;
+    for (AbstractInsnNode i : m.instructions) {
+      List<LabelNode> targets = new ArrayList<>();
+      if (i instanceof JumpInsnNode j) {
+        targets.add(j.label);
+      } else if (i instanceof TableSwitchInsnNode t) {
+        targets.add(t.dflt);
+        targets.addAll(t.labels);
+      } else if (i instanceof LookupSwitchInsnNode l) {
+        targets.add(l.dflt);
+        targets.addAll(l.labels);
+      }
+      for (LabelNode target : targets) {
+        Integer p = position.get(target);
+        if (p != null && p <= index) {
+          return true;
+        }
+      }
+      index++;
+    }
+    return false;
+  }
+
+  /**
+   * Number of operand stack values below the call's arguments, or -1 if the caller cannot be
+   * analyzed. javac only leaves values there when the call is part of a larger expression.
+   */
+  static int valuesBelowArguments(ClassInfo caller, MethodNode m, MethodInsnNode call) {
+    Frame<BasicValue>[] frames;
+    try {
+      frames = new Analyzer<>(new BasicInterpreter()).analyze(caller.name(), m);
+    } catch (AnalyzerException | RuntimeException e) {
+      return -1;
+    }
+    Frame<BasicValue> f = frames[m.instructions.indexOf(call)];
+    if (f == null) {
+      return 0; // unreachable call
+    }
+    int args = Type.getArgumentTypes(call.desc).length + (call.getOpcode() == Opcodes.INVOKESTATIC ? 0 : 1);
+    return f.getStackSize() - args;
   }
 
   private static boolean returnsWithCleanStack(ClassInfo owner, MethodNode callee) {

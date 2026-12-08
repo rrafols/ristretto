@@ -9,12 +9,21 @@ import io.github.rrafols.ristretto.config.AttributePolicy;
 import io.github.rrafols.ristretto.config.Configuration;
 import io.github.rrafols.ristretto.config.OptimizationLevel;
 import io.github.rrafols.ristretto.config.ProGuardConfigParser;
+import io.github.rrafols.ristretto.jit.JavaRuntime;
+import io.github.rrafols.ristretto.jit.JitAnalysis;
+import io.github.rrafols.ristretto.jit.JitException;
+import io.github.rrafols.ristretto.jit.JitReport;
+import io.github.rrafols.ristretto.jit.JitRunner;
+import io.github.rrafols.ristretto.jit.MethodNames;
+import io.github.rrafols.ristretto.jit.Workload;
+import io.github.rrafols.ristretto.journal.Event;
 import io.github.rrafols.ristretto.journal.EventKind;
 import io.github.rrafols.ristretto.journal.Ids;
 import io.github.rrafols.ristretto.journal.JavaNames;
 import io.github.rrafols.ristretto.journal.Journal;
 import io.github.rrafols.ristretto.journal.Target;
 import io.github.rrafols.ristretto.mangle.ManglePass;
+import io.github.rrafols.ristretto.mangle.Mapping;
 import io.github.rrafols.ristretto.mangle.MappingWriter;
 import io.github.rrafols.ristretto.model.ClassBytes;
 import io.github.rrafols.ristretto.model.ClassInfo;
@@ -49,13 +58,16 @@ import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.stream.Stream;
 import org.objectweb.asm.ClassReader;
+import org.objectweb.asm.commons.SimpleRemapper;
 import org.objectweb.asm.tree.ClassNode;
 import org.objectweb.asm.tree.MethodNode;
 
@@ -285,6 +297,12 @@ public final class Ristretto {
     }
     long bytesAfter = size(output);
 
+    JitReport runtime = null;
+    if (o.jit) {
+      runtime = runtimeComparison(inputs, output, libraries, mainClass, originals, finalClasses, mangle.mapping());
+      phase("runtime");
+    }
+
     Map<String, String> settings = new LinkedHashMap<>();
     settings.put("Level", level.name().toLowerCase(Locale.ROOT));
     settings.put("Shrink", String.valueOf(config.shrink()));
@@ -300,6 +318,11 @@ public final class Ristretto {
       settings.put("Profile", profile.source() + " (" + profile.totalSamples() + " samples)");
     }
     settings.put("Libraries", libraries.isEmpty() ? "JDK only" : "JDK + " + libraries.size() + " jar(s)");
+    if (runtime != null) {
+      settings.put("Runtime check", runtime.runtimes().size() + " runtime(s), "
+          + o.jitRuns + " timed run(s) of each version"
+          + (o.jitArgs.isEmpty() ? "" : ", arguments: " + String.join(" ", o.jitArgs)));
+    }
 
     ReportInput input =
         new ReportInput(
@@ -323,7 +346,8 @@ public final class Ristretto {
             mangle.mapping(),
             metrics,
             profile,
-            verifyErrors);
+            verifyErrors,
+            runtime);
     Path reportIndex = null;
     if (o.reportDir != null) {
       reportIndex = HtmlReport.write(input, o.reportDir);
@@ -345,6 +369,100 @@ public final class Ristretto {
         verifyErrors,
         System.currentTimeMillis() - start,
         input);
+  }
+
+  /**
+   * Runs the workload on the original and the optimized program and records what the JIT does,
+   * then journals the findings so they show up in Diagnostics and Advice.
+   */
+  private JitReport runtimeComparison(
+      List<Path> inputs, Path output, List<Path> libraries, String manifestMain,
+      Map<String, ReportInput.OriginalClass> originals, Map<String, byte[]> finalClasses,
+      Mapping mapping) throws IOException {
+    String main = o.mainClass != null ? o.mainClass.replace('.', '/') : manifestMain;
+    if (main == null) {
+      throw new RistrettoException("--jit needs a main class to run: the input has no Main-Class in"
+          + " its manifest, so give one with --main com.example.Main.");
+    }
+    if (!finalClasses.containsKey(main)) {
+      throw new RistrettoException("The main class " + JavaNames.className(main) + " is not in the"
+          + " output. Keep it, e.g. with --keep 'class " + JavaNames.className(main)
+          + " { public static void main(java.lang.String[]); }'.");
+    }
+    // Names in the optimized program, translated back to the original ones.
+    Map<String, String> classes = new HashMap<>();
+    Map<String, String> renamedClasses = new HashMap<>();
+    for (String c : finalClasses.keySet()) {
+      String renamed = mapping.newClassName(c);
+      classes.put(renamed, c);
+      renamedClasses.put(c, renamed);
+    }
+    SimpleRemapper remapper = new SimpleRemapper(renamedClasses);
+    Map<String, String> methods = new HashMap<>();
+    for (String c : finalClasses.keySet()) {
+      ClassNode node = new ClassNode();
+      new ClassReader(originals.get(c).bytes()).accept(node, ClassReader.SKIP_CODE);
+      for (MethodNode m : node.methods) {
+        String id = Ids.method(c, m.name, m.desc);
+        String name = mapping.newMemberName(id);
+        methods.put(Ids.method(renamedClasses.get(c), name == null ? m.name : name,
+            remapper.mapMethodDesc(m.desc)), id);
+      }
+    }
+    Set<String> inlinedCallees = new HashSet<>();
+    Set<String> removed = new HashSet<>();
+    for (Event e : journal.events()) {
+      if (e.kind() == EventKind.INLINED && (e.reasonCode().equals("inline.callee")
+          || (e.reasonCode().equals("inline.method") && e.summary().startsWith("Inlined at")))) {
+        inlinedCallees.add(e.target().id());
+      } else if (e.kind() == EventKind.REMOVED) {
+        removed.add(e.target().id());
+      }
+    }
+    List<Path> before = new ArrayList<>(inputs);
+    before.addAll(libraries);
+    List<Path> after = new ArrayList<>();
+    after.add(output);
+    after.addAll(libraries);
+    List<JavaRuntime> runtimes = new ArrayList<>();
+    Path workDir = o.reportDir != null
+        ? o.reportDir.resolve("data").resolve("jit")
+        : Files.createTempDirectory("ristretto-jit");
+    try {
+      if (o.runtimes.isEmpty()) {
+        runtimes.add(JavaRuntime.current());
+      }
+      for (Path p : o.runtimes) {
+        runtimes.add(JavaRuntime.detect(p));
+      }
+      JitReport report = JitRunner.run(runtimes,
+          new Workload(o.jitArgs, o.jitJvmArgs, o.jitRuns, o.jitTimeout),
+          JavaNames.className(main),
+          new JitRunner.Side(before, JavaNames.className(main), MethodNames.identity(originals.keySet())),
+          new JitRunner.Side(after, JavaNames.className(mapping.newClassName(main)),
+              MethodNames.renamed(classes, methods)),
+          new JitAnalysis.StaticFacts(inlinedCallees,
+              id -> removed.contains(id) || !finalClasses.containsKey(Ids.owner(id))),
+          workDir, o.progress);
+      for (JitReport.RuntimeComparison rc : report.runtimes()) {
+        if (rc.problem() != null) {
+          journal.event(EventKind.WARNING, "runtime", Target.PROGRAM)
+              .summary("Runtime comparison incomplete on " + rc.runtime().label())
+              .detail(rc.problem()).reason("jit.problem").log();
+        }
+        for (JitReport.Finding f : rc.findings()) {
+          boolean serious = f.severity().equals("high") || f.severity().equals("medium");
+          journal.event(serious ? EventKind.WARNING : EventKind.NOTE, "runtime",
+                  f.method() == null ? Target.PROGRAM : Target.ofId(f.method()))
+              .summary(f.title())
+              .detail(f.detail() + (report.runtimes().size() > 1 ? "\nOn " + rc.runtime().label() : ""))
+              .reason(f.code()).log();
+        }
+      }
+      return report;
+    } catch (JitException e) {
+      throw new RistrettoException("Runtime comparison failed: " + e.getMessage());
+    }
   }
 
   /** Bytecode before/after for every method whose code changed (names not yet mangled). */

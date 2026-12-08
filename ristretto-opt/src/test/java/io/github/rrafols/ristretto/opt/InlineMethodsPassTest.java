@@ -24,7 +24,10 @@ class InlineMethodsPassTest {
             }
             return a;
           }
-          public static int run(int x) { return square(x) + square(x + 1) + once(x, 100L, "abc"); }
+          public static int run(int x) {
+            int o = once(x, 100L, "abc");
+            return square(x) + square(x + 1) + o;
+          }
         }""");
     Object before = f.call("p.Main", "run", 3);
     f.run(new InlineMethodsPass(), new PeepholePass(), new ShrinkPass());
@@ -33,6 +36,32 @@ class InlineMethodsPassTest {
     assertThat(f.method("p/Main", "once")).isNull();
     assertThat(f.call("p.Main", "run", 3)).isEqualTo(before);
     assertThat(f.events(EventKind.INLINED, "inline.method")).isNotEmpty();
+  }
+
+  @Test
+  void loopsAreNotInlinedIntoTheMiddleOfAnExpression() throws Throwable {
+    // Inlined here, the loop would run with 'total' waiting on the operand stack, and HotSpot
+    // cannot compile such a loop on the stack (OSR fails with "non-empty stack").
+    Fixture f = Fixture.of(KEEP, "p/Main.java", """
+        package p;
+        public class Main {
+          private static int count(int n) { int c = 0; for (int i = 0; i < n; i++) { c += i % 3; } return c; }
+          private static int twice(int n) { int c = 0; for (int i = 0; i < n; i++) { c += i; } return c; }
+          public static long run(int n) {
+            long total = 5;
+            total += count(n);
+            int t = twice(n);
+            return total + t;
+          }
+        }""");
+    Object before = f.call("p.Main", "run", 100);
+    f.run(new InlineMethodsPass());
+    f.flush();
+    assertThat(f.method("p/Main", "run").instructions.toArray())
+        .anyMatch(i -> i instanceof org.objectweb.asm.tree.MethodInsnNode m && m.name.equals("count"))
+        .noneMatch(i -> i instanceof org.objectweb.asm.tree.MethodInsnNode m && m.name.equals("twice"));
+    assertThat(f.events(EventKind.BLOCKED, "inline.loop-in-expression")).hasSize(1);
+    assertThat(f.call("p.Main", "run", 100)).isEqualTo(before);
   }
 
   @Test

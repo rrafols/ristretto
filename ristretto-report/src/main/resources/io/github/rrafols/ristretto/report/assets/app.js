@@ -115,6 +115,29 @@
     });
   });
 
+  // ---- Chart tooltips: every mark has data-tip; shown on hover and on keyboard focus
+  var tip = document.createElement("div");
+  tip.id = "viz-tip";
+  tip.setAttribute("role", "tooltip");
+  document.body.appendChild(tip);
+  function showTip(el, x, y) {
+    tip.textContent = el.getAttribute("data-tip"); // text only: names come from the program
+    tip.style.display = "block";
+    var w = tip.offsetWidth, h = tip.offsetHeight;
+    tip.style.left = Math.min(x + 14, window.innerWidth - w - 8) + "px";
+    tip.style.top = (y + h + 20 > window.innerHeight ? y - h - 12 : y + 14) + "px";
+  }
+  function hideTip() { tip.style.display = "none"; }
+  document.querySelectorAll(".viz-mark[data-tip]").forEach(function (el) {
+    el.addEventListener("pointermove", function (ev) { showTip(el, ev.clientX, ev.clientY); });
+    el.addEventListener("pointerleave", hideTip);
+    el.addEventListener("focus", function () {
+      var r = el.getBoundingClientRect();
+      showTip(el, r.left + r.width / 2, r.top + r.height / 2);
+    });
+    el.addEventListener("blur", hideTip);
+  });
+
   // ---- Sortable tables
   function cellValue(td) {
     var s = td.getAttribute("data-sort");

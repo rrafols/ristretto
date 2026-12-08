@@ -43,6 +43,27 @@
 </section>
 @endif
 
+@if(!page.runtimeMethods().isEmpty())
+<section class="card">
+  <h2>At runtime</h2>
+  <p class="muted">What the JIT did with this class's methods, original → optimized (first runtime on the <a href="../runtime.html">Runtime</a> page).</p>
+  <table class="data compact">
+    <thead><tr><th>Method</th><th class="num">Samples</th><th>Tier</th><th class="num">C2 code</th><th>Notes</th></tr></thead>
+    <tbody>
+    @for(var m : page.runtimeMethods())
+      <tr>
+        <td class="target">@template.link(link = m.method())</td>
+        <td class="num nowrap">${m.samples()}</td>
+        <td class="nowrap">${m.tierBefore()} → <span class="delta ${m.tierCss()}">${m.tierAfter()}</span></td>
+        <td class="num nowrap">${m.codeBefore()}@if(!m.codeAfter().isEmpty()) → ${m.codeAfter()}@endif</td>
+        <td class="why">${m.note()}</td>
+      </tr>
+    @endfor
+    </tbody>
+  </table>
+</section>
+@endif
+
 <div class="grid two">
 <section class="card">
   <h2>Hierarchy</h2>

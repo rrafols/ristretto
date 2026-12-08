@@ -43,6 +43,10 @@ else
 fi
 
 extra=()
+if [[ -n "$main" ]]; then
+  # Also run both versions and compare what the JIT does with them (Runtime page).
+  extra+=(--jit --jit-runs 3)
+fi
 if [[ "$name" == "hot-path" ]]; then
   echo "==> Recording a CPU profile (JFR)"
   "$java" -XX:StartFlightRecording=filename="$out/profile.jfr",settings=profile -jar "$out/app.jar" >/dev/null 2>&1

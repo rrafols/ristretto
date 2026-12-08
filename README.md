@@ -56,10 +56,11 @@ examples/run.sh kitchen-sink     # builds, optimizes, runs both versions and com
 
 | Page | What it shows |
 |---|---|
-| **Overview** | Size before and after; where the savings come from (removed classes, bytecode, stack maps, metadata, constant pools, measured exactly); what it means at runtime (classes to load, calls inlined, bytes per object…); where the bytes go; top recommendations |
+| **Overview** | Size before and after; where the savings come from (a waterfall chart by cause: removed classes, bytecode, stack maps, metadata, constant pools, measured exactly); what it means at runtime (classes to load, calls inlined, bytes per object…); where the bytes go (before/after chart); the runtime verdict when `--jit` was used; top recommendations |
 | **Changes** | Every change grouped by type (removed, inlined, simplified, write-only fields, access widened, made final, stripped, renamed). Each group says what it does, why it was safe, its effect at runtime and its trade-off, and lists the items. Also the per-object memory saved by removed fields (64-bit HotSpot, classic and compact headers) |
 | **Advice** | Findings with *why it matters* and *how to avoid it*: dead code, write-only fields, reflection the analysis can't see, methods that couldn't be inlined, overly broad keep rules |
-| **Critical methods** | Methods ranked by a JFR CPU profile (`--profile app.jfr`), or by a static heuristic (loops, call sites, size) without one, along with what was done and what was blocked |
+| **Critical methods** | Methods ranked by a JFR CPU profile (`--profile app.jfr`), or by a static heuristic (loops, call sites, size) without one, with a chart of the top 15, along with what was done and what was blocked |
+| **Runtime** | With `--jit`: both versions run on one or more JDKs and compared through the JIT (time, compilations, failed compilations, deoptimizations, code cache, C2 coverage), each runtime's environment, findings, whether HotSpot already inlined what Ristretto inlined, and a compilation timeline per method |
 | **Passes** | Every optimization pass and round, with timings and the events each one produced |
 | **Explorer** | Package tree, plus one page per class: a one-sentence summary of what happened to it and what it was worth, the changes with their reasons, fate, new name, why it was kept (a chain back to the rule or entry point), each member's fate, and before/after bytecode diffs |
 | **Removed** | Everything that was removed, grouped by reason |
@@ -67,7 +68,7 @@ examples/run.sh kitchen-sink     # builds, optimizes, runs both versions and com
 | **Mapping** | Searchable old-name → new-name table |
 | **Diagnostics** | Warnings: missing classes, dynamic reflection, class names read at runtime |
 
-`report.json` holds the same data in machine-readable form.
+Charts are inline SVG generated with the report (no script library, works offline and in dark mode), with hover/focus tooltips, and always sit next to a table with the same numbers. `report.json` holds the same data in machine-readable form.
 
 ## What it does
 
@@ -151,6 +152,12 @@ ristretto --in <jar|dir>... --out <jar|dir> [options]
       --allow-access-modification
       --no-verify              skip verification of the output
       --jdk-home               JDK to resolve platform classes against
+      --jit                    also run original and optimized and compare what the JIT does
+      --main                   main class for --jit (default: the manifest's Main-Class)
+      --jit-args               program arguments for --jit, as one string
+      --jit-jvm-arg            JVM option for both versions under --jit (repeatable)
+      --jit-runs               timed runs of each version (default 5)
+      --runtime                JDK home or java launcher to run --jit on (repeatable)
   -q, --quiet
 ```
 
@@ -180,6 +187,15 @@ ristretto --in app.jar --out app-min.jar --profile app.jfr --report report/
 
 The *Critical methods* page then ranks methods by measured self and total CPU time. Next to each method it shows what Ristretto did and what blocked further optimization, which is the shortest path to the changes that matter. Collapsed-stack files (async-profiler `collapsed` output) work too.
 
+## Runtime comparison
+
+```bash
+ristretto --in app.jar --out app-min.jar --report report/ \
+  --jit --jit-args "input.txt 1000" --runtime /path/to/another/jdk
+```
+
+Ristretto runs the original and the optimized program with the same arguments: timed runs that alternate the two versions without recording, then one run of each with a JFR recording of the JIT (compilations, inlining decisions, deoptimizations, CPU samples). Names in the optimized program are translated back through the mapping, so both sides are compared method by method. The *Runtime* page says whether the optimized version is faster or slower beyond the run-to-run variation, flags compilations that fail only in the optimized program, methods that no longer reach C2, new deoptimizations and inlining C2 no longer does, and says when the workload is too short to reach C2. The recordings are kept in `report/data/jit/` for JDK Mission Control. The numbers hold for the environment shown next to them (JVM, CPU, GC, flags).
+
 ## Building and testing
 
 ```bash
@@ -198,7 +214,8 @@ The integration tests (`ristretto-it`) compile the example programs and a "stres
 | `ristretto-analysis` | keep-rule matching, reachability with why-chains, reflection detection, metrics, profiles |
 | `ristretto-opt` | optimization passes and the pass manager |
 | `ristretto-mangle` | renaming and the mapping file |
-| `ristretto-report` | the HTML report (jte templates), advice engine, change catalog, class file statistics, object size estimates |
+| `ristretto-jit` | runs both versions on one or more JDKs, reads the JIT's work from JFR, compares it |
+| `ristretto-report` | the HTML report (jte templates, SVG charts), advice engine, change catalog, class file statistics, object size estimates |
 | `ristretto-core` | the pipeline that ties it all together |
 | `ristretto-cli` | the command line (picocli), including a self-contained `-all` jar |
 | `ristretto-testkit` | in-memory compiler and process helpers for tests |

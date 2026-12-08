@@ -43,6 +43,7 @@ public final class HtmlReport {
     render(engine, "changes.jte", builder.changes(), dir.resolve("changes.html"));
     render(engine, "advice.jte", builder.advice(advice), dir.resolve("advice.html"));
     render(engine, "critical.jte", builder.critical(), dir.resolve("critical.html"));
+    render(engine, "runtime.jte", builder.runtime(), dir.resolve("runtime.html"));
     render(engine, "passes.jte", builder.passes(), dir.resolve("passes.html"));
     render(engine, "explorer.jte", builder.explorer(), dir.resolve("explorer.html"));
     render(engine, "removed.jte", builder.removed(), dir.resolve("removed.html"));
@@ -109,6 +110,16 @@ public final class HtmlReport {
     json.put("advice", advice);
     json.put("events", ctx.events);
     json.put("verifyErrors", in.verifyErrors());
+    if (in.runtime() != null) {
+      Map<String, Object> runtime = new LinkedHashMap<>();
+      runtime.put("mainClass", in.runtime().mainClass());
+      runtime.put("args", in.runtime().workload().args());
+      runtime.put("jvmArgs", in.runtime().workload().jvmArgs());
+      runtime.put("runs", in.runtime().workload().runs());
+      runtime.put("timeoutSeconds", in.runtime().workload().timeout().toSeconds());
+      runtime.put("runtimes", in.runtime().runtimes());
+      json.put("runtime", runtime);
+    }
     if (in.mapping() != null) {
       json.put("classMapping", in.mapping().classes());
     }

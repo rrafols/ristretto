@@ -19,6 +19,7 @@ public final class Views {
           new NavItem("changes", "Changes", "changes.html"),
           new NavItem("advice", "Advice", "advice.html"),
           new NavItem("critical", "Critical methods", "critical.html"),
+          new NavItem("runtime", "Runtime", "runtime.html"),
           new NavItem("passes", "Passes", "passes.html"),
           new NavItem("explorer", "Explorer", "explorer.html"),
           new NavItem("removed", "Removed", "removed.html"),
@@ -62,8 +63,11 @@ public final class Views {
       List<Metric> headline,
       List<SavingRow> savings,
       String savedTotal,
+      String savingsChart,
+      String breakdownChart,
       List<ImpactPoint> impact,
       List<ChangeGroup> changeGroups,
+      List<RuntimeLine> runtime,
       List<BreakdownRow> breakdown,
       String breakdownTotalBefore,
       String breakdownTotalAfter,
@@ -112,6 +116,49 @@ public final class Views {
       int blocked,
       List<KindCount> blockedByReason) {}
 
+  // ------------------------------------------------------------------- runtime
+
+  public record ComparisonRow(
+      String metric, String hint, String original, String optimized, String change, String changeCss) {}
+
+  public record FindingView(String severity, String code, String title, String detail, Link method) {}
+
+  public record InlineVerdictView(Link callee, String verdict, String css, String text, List<String> evidence) {}
+
+  public record JitMethodRow(
+      Link method,
+      String samples,
+      String tierBefore,
+      String tierAfter,
+      String tierCss,
+      String c2Before,
+      String c2After,
+      String codeBefore,
+      String codeAfter,
+      String note) {}
+
+  public record RuntimeSection(
+      String id,
+      String label,
+      String problem,
+      String verdict,
+      String verdictCss,
+      String verdictDetail,
+      List<KeyValue> environment,
+      List<ComparisonRow> comparison,
+      List<FindingView> findings,
+      List<InlineVerdictView> inlining,
+      List<KindCount> inliningCounts,
+      List<JitMethodRow> methods,
+      List<Link> recordings,
+      String timingChart,
+      String timelineChart) {}
+
+  public record RuntimePage(boolean enabled, String workload, List<RuntimeSection> runtimes) {}
+
+  /** Runtime summary on the overview: one line per runtime. */
+  public record RuntimeLine(String label, String verdict, String css, String detail, int findings) {}
+
   // -------------------------------------------------------------------- advice
 
   public record AdviceView(
@@ -142,7 +189,7 @@ public final class Views {
       List<String> changes,
       List<String> blocked) {}
 
-  public record CriticalPage(String basis, boolean hasProfile, List<CriticalRow> rows) {}
+  public record CriticalPage(String basis, boolean hasProfile, List<CriticalRow> rows, String chart) {}
 
   // -------------------------------------------------------------------- events
 
@@ -256,6 +303,7 @@ public final class Views {
       List<ChangeGroup> changeGroups,
       InstanceSizeView instanceSize,
       List<EventRow> blocked,
+      List<JitMethodRow> runtimeMethods,
       Link superClass,
       List<Link> interfaces,
       List<Link> subclasses,

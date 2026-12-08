@@ -246,32 +246,15 @@ final class ChangesBuilder {
 
   /** Where the size reduction comes from, measured from the class files. */
   List<SavingRow> savings() {
-    ClassFileStats keptBefore = ClassFileStats.EMPTY;
-    ClassFileStats keptAfter = ClassFileStats.EMPTY;
-    long removedBytes = 0;
-    int removedClasses = 0;
     long total = 0;
+    int removedClasses = 0;
     for (String cls : ctx.in.originals().keySet()) {
-      ClassFileStats before = ctx.statsBefore(cls);
-      total += before.size();
-      ClassFileStats after = ctx.statsAfter(cls);
-      if (after == null) {
-        removedBytes += before.size();
+      total += ctx.statsBefore(cls).size();
+      if (ctx.statsAfter(cls) == null) {
         removedClasses++;
-      } else {
-        keptBefore = keptBefore.plus(before);
-        keptAfter = keptAfter.plus(after);
       }
     }
-    long[] saved = {
-      removedBytes,
-      keptBefore.code() - keptAfter.code(),
-      keptBefore.stackMaps() - keptAfter.stackMaps(),
-      (keptBefore.debug() + keptBefore.annotations() + keptBefore.otherAttributes())
-          - (keptAfter.debug() + keptAfter.annotations() + keptAfter.otherAttributes()),
-      keptBefore.constantPool() - keptAfter.constantPool(),
-      keptBefore.structure() - keptAfter.structure()
-    };
+    long[] saved = causes();
     String[][] labels = {
       {"Unused classes removed", plural(removedClasses, "class") + ", counted at their original size"},
       {"Bytecode of the remaining classes",
@@ -302,6 +285,70 @@ final class ChangesBuilder {
           s > 0 ? Fmt.pct(s, max) : 0));
     }
     return rows;
+  }
+
+  /** Bytes saved per cause, measured; negative where the output grew. */
+  private long[] causes() {
+    ClassFileStats keptBefore = ClassFileStats.EMPTY;
+    ClassFileStats keptAfter = ClassFileStats.EMPTY;
+    long removedBytes = 0;
+    for (String cls : ctx.in.originals().keySet()) {
+      ClassFileStats before = ctx.statsBefore(cls);
+      ClassFileStats after = ctx.statsAfter(cls);
+      if (after == null) {
+        removedBytes += before.size();
+      } else {
+        keptBefore = keptBefore.plus(before);
+        keptAfter = keptAfter.plus(after);
+      }
+    }
+    return new long[] {
+      removedBytes,
+      keptBefore.code() - keptAfter.code(),
+      keptBefore.stackMaps() - keptAfter.stackMaps(),
+      (keptBefore.debug() + keptBefore.annotations() + keptBefore.otherAttributes())
+          - (keptAfter.debug() + keptAfter.annotations() + keptAfter.otherAttributes()),
+      keptBefore.constantPool() - keptAfter.constantPool(),
+      keptBefore.structure() - keptAfter.structure()
+    };
+  }
+
+  private static final String[] SHORT_CAUSES = {
+    "Unused classes", "Bytecode", "Stack maps", "Debug info, metadata", "Constant pools", "Class structure"
+  };
+
+  /** The savings as a waterfall: input size, each cause, output size. */
+  String savingsChart() {
+    long before = 0;
+    long after = 0;
+    for (String cls : ctx.in.originals().keySet()) {
+      before += ctx.statsBefore(cls).size();
+      ClassFileStats a = ctx.statsAfter(cls);
+      after += a == null ? 0 : a.size();
+    }
+    long[] saved = causes();
+    List<Charts.Bar> rows = new ArrayList<>();
+    rows.add(new Charts.Bar("Input", 0, before, "total", Fmt.bytes(before),
+        "Input: " + Fmt.bytes(before) + " of class files"));
+    double running = before;
+    for (int i = 0; i < saved.length; i++) {
+      long s = saved[i];
+      if (s == 0) {
+        continue;
+      }
+      String value = s > 0 ? "−" + Fmt.bytes(s) : "+" + Fmt.bytes(-s);
+      rows.add(new Charts.Bar(SHORT_CAUSES[i], running, running - s, s > 0 ? "save" : "grow", value,
+          SHORT_CAUSES[i] + ": " + value + " (" + Fmt.pct(Math.abs(s), Math.max(1, before)) + "% of the input)"));
+      running -= s;
+    }
+    rows.add(new Charts.Bar("Output", 0, after, "total", Fmt.bytes(after),
+        "Output: " + Fmt.bytes(after) + " of class files (" + Fmt.change(before, after) + ")"));
+    return Charts.legend(List.of(
+            new Charts.LegendItem("viz-total", "bar", "total"),
+            new Charts.LegendItem("viz-save", "bar", "reduction"),
+            new Charts.LegendItem("viz-grow", "bar", "growth")))
+        + Charts.waterfall(rows, "Class file size from input to output, by cause",
+            v -> Fmt.bytes(Math.round(v)));
   }
 
   String savedTotal() {

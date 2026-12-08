@@ -87,4 +87,23 @@ class RistrettoCliTest {
         .isEqualTo(2);
     assertThat(err.toString()).contains("bad.pro");
   }
+
+  @Test
+  void jitOptionsNeedJit() throws Exception {
+    Path in = jar("demo.App");
+    assertThat(run("--in", in.toString(), "--out", dir.resolve("o.jar").toString(), "--jit-args", "1"))
+        .isEqualTo(2);
+    assertThat(err.toString()).contains("only apply with --jit");
+  }
+
+  @Test
+  void jitRunComparesBothVersions() throws Exception {
+    Path in = jar("demo.App");
+    int code = run("--in", in.toString(), "--out", dir.resolve("out.jar").toString(),
+        "--report", dir.resolve("report").toString(), "--jit", "--jit-runs", "1");
+    assertThat(code).as(err.toString()).isZero();
+    assertThat(out.toString()).contains("Runtime");
+    assertThat(Files.readString(dir.resolve("report/runtime.html"))).contains("Original", "Optimized");
+    assertThat(dir.resolve("report/data/jit/runtime-1/optimized.jfr")).exists();
+  }
 }
