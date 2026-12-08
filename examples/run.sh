@@ -45,7 +45,7 @@ fi
 extra=()
 if [[ -n "$main" ]]; then
   # Also run both versions and compare what the JIT does with them (Runtime page).
-  extra+=(--jit --jit-runs 3)
+  extra+=(--jit --jit-runs "${JIT_RUNS:-3}")
 fi
 if [[ "$name" == "hot-path" ]]; then
   echo "==> Recording a CPU profile (JFR)"

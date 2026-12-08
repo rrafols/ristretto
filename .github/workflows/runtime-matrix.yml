@@ -1,0 +1,69 @@
+name: Runtime matrix
+
+# Runs the examples with --jit on several operating systems, CPU architectures and JDKs, and keeps
+# each report (with its JFR recordings) as an artifact. The same optimized program can compile
+# differently on another JVM version or CPU; this shows whether the conclusions hold everywhere.
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '0 5 * * 1'
+  push:
+    branches: [main]
+    paths:
+      - 'ristretto-opt/**'
+      - 'ristretto-jit/**'
+      - 'examples/**'
+
+permissions:
+  contents: read
+
+jobs:
+  runtime:
+    name: ${{ matrix.label }} · JDK ${{ matrix.java }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, label: linux-x64, java: '21' }
+          - { os: ubuntu-latest, label: linux-x64, java: '25' }
+          - { os: ubuntu-24.04-arm, label: linux-arm64, java: '21' }
+          - { os: macos-latest, label: macos-arm64, java: '21' }
+          - { os: windows-latest, label: windows-x64, java: '21' }
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.java }}
+          cache: maven
+      - name: Build Ristretto
+        run: ./mvnw -B -ntp -q package -DskipTests
+      - name: Run the examples with --jit
+        run: |
+          for e in hot-path kitchen-sink; do
+            JIT_RUNS=5 examples/run.sh "$e" | tee "target/$e.log"
+          done
+      - name: Summary
+        if: always()
+        run: |
+          {
+            echo "### ${{ matrix.label }}, JDK ${{ matrix.java }}"
+            for e in hot-path kitchen-sink; do
+              line=$(grep -h '^Runtime' "target/$e.log" 2>/dev/null || echo 'Runtime  (no result)')
+              echo "- **$e**: ${line#Runtime  }"
+            done
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload the reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: runtime-${{ matrix.label }}-jdk${{ matrix.java }}
+          path: |
+            target/examples/hot-path/report
+            target/examples/kitchen-sink/report
+          if-no-files-found: warn
