@@ -38,6 +38,7 @@
     <module>ristretto-report</module>
     <module>ristretto-core</module>
     <module>ristretto-cli</module>
+    <module>ristretto-maven-plugin</module>
     <module>ristretto-testkit</module>
     <module>ristretto-it</module>
   </modules>

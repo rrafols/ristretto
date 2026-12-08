@@ -44,7 +44,8 @@ Implicit pins use the narrowest flag that preserves behavior.
 
 ```
 journal ◄── model ◄── analysis ◄── opt ◄── mangle ◄── report ◄── core ◄── cli
-  ▲           ▲          ▲                              │
+  ▲           ▲          ▲                              │         ▲
+  │           │          │                              │         └── maven-plugin
   │        config ───────┘                              │    testkit (tests only)
   └──────────────────── jit ◄───────────────────────────┘
 ```

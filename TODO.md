@@ -120,5 +120,6 @@ First version done: `--jit-asm N` prints the N busiest methods in each version (
 - [ ] Peephole: track single-use locals per definition (liveness) rather than per slot, so locals can be shared between inlined bodies.
 - [ ] Class merging; removing unused arguments; propagating constants through fields.
 - [ ] Line-number mapping for inlined code (as R8 does), so retraced stack traces stay exact.
-- [ ] Maven and Gradle plugins on top of `ristretto-core`.
+- [x] Maven plugin (`ristretto-maven-plugin`, goal `optimize`).
+- [ ] Gradle plugin on top of `ristretto-core`.
 - [ ] Multi-release jars and `module-info` handling beyond copying.

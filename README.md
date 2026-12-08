@@ -177,6 +177,27 @@ RunResult r = Ristretto.run(RistrettoOptions.create()
 
 Use the `io.github.rrafols.ristretto:ristretto-core` artifact.
 
+### Maven
+
+```xml
+<plugin>
+  <groupId>io.github.rrafols.ristretto</groupId>
+  <artifactId>ristretto-maven-plugin</artifactId>
+  <version>0.1.0-SNAPSHOT</version>
+  <executions>
+    <execution>
+      <goals><goal>optimize</goal></goals>
+      <configuration>
+        <level>balanced</level>
+        <attach>true</attach>  <!-- install and deploy app-min.jar too -->
+      </configuration>
+    </execution>
+  </executions>
+</plugin>
+```
+
+The `optimize` goal runs in the `package` phase on `target/<finalName>.jar` and writes `target/<finalName>-min.jar`, the report in `target/ristretto-report/` and the mapping in `target/ristretto-mapping.txt`. It reads `ristretto.pro` from the project folder if there is one (`<configFiles>` and `<rules>` add more), and passes the project's dependencies as library jars. Every CLI option has a parameter, most also a property: e.g. `mvn package -Dristretto.jit -Dristretto.jitRuns=3` adds the runtime comparison, `-Dristretto.skip` skips the goal.
+
 ## Profile-guided reports
 
 Record a CPU profile of a representative run and pass it in:
@@ -221,6 +242,7 @@ The integration tests (`ristretto-it`) compile the example programs and a "stres
 | `ristretto-report` | the HTML report (jte templates, SVG charts), advice engine, change catalog, class file statistics, object size estimates |
 | `ristretto-core` | the pipeline that ties it all together |
 | `ristretto-cli` | the command line (picocli), including a self-contained `-all` jar |
+| `ristretto-maven-plugin` | the `optimize` goal for Maven builds |
 | `ristretto-testkit` | in-memory compiler and process helpers for tests |
 | `ristretto-it` | end-to-end tests |
 
@@ -228,7 +250,7 @@ The integration tests (`ristretto-it`) compile the example programs and a "stres
 
 ## Limitations
 
-- **JVM bytecode only.** It doesn't produce Android dex, and there is no Maven or Gradle plugin yet (use the CLI or the Java API).
+- **JVM bytecode only.** It doesn't produce Android dex, and there is no Gradle plugin yet (use the CLI, the Maven plugin or the Java API).
 - There is no class merging or argument removal yet.
 - Inlined code has no line numbers of its own: a stack trace points at the call site.
 - Reflection with computed names, and frameworks that rely on it (DI containers, JSON mappers, ORMs), need keep rules, as with ProGuard. The report lists the places it found.
