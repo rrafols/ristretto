@@ -11,9 +11,11 @@ import io.github.rrafols.ristretto.model.Insns;
 import io.github.rrafols.ristretto.model.MethodRef;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.stream.Collectors;
@@ -44,6 +46,8 @@ import org.objectweb.asm.tree.analysis.AnalyzerException;
 import org.objectweb.asm.tree.analysis.BasicInterpreter;
 import org.objectweb.asm.tree.analysis.BasicValue;
 import org.objectweb.asm.tree.analysis.Frame;
+import org.objectweb.asm.tree.analysis.SourceInterpreter;
+import org.objectweb.asm.tree.analysis.SourceValue;
 
 /**
  * Inlines whole method bodies at their call sites. A method is inlined when it is <em>small</em>
@@ -58,13 +62,18 @@ import org.objectweb.asm.tree.analysis.Frame;
  */
 public final class InlineMethodsPass implements Pass {
 
-  /** Limits per optimization level. */
-  record Limits(int small, int singleSite, int callerMax) {
+  /**
+   * Limits per optimization level. {@code loops}: whether callees with a loop are inlined. Their
+   * call costs nothing next to the loop, and inlined, the loop can only be compiled as part of the
+   * caller (on-stack replacement), together with the caller's colder code: measured with
+   * {@code --jit}, that brings deoptimizations and slower code. Only worth it for size.
+   */
+  record Limits(int small, int singleSite, int callerMax, boolean loops) {
     static Limits of(OptimizationLevel level) {
       return switch (level) {
-        case SIZE -> new Limits(6, 400, 3000);
-        case BALANCED -> new Limits(8, 200, 2000);
-        case SPEED -> new Limits(14, 120, 1500);
+        case SIZE -> new Limits(6, 400, 3000, true);
+        case BALANCED -> new Limits(8, 200, 2000, false);
+        case SPEED -> new Limits(14, 120, 1500, false);
       };
     }
   }
@@ -124,7 +133,8 @@ public final class InlineMethodsPass implements Pass {
           }
           String calleeId = target.owner().originalId(target.method());
           List<Widening> toWiden = new ArrayList<>();
-          String blocked = check(ctx, caller, m, call, target, limits, toWiden);
+          List<Type> spill = new ArrayList<>();
+          String blocked = check(ctx, caller, m, call, target, limits, toWiden, spill);
           if (blocked != null) {
             Stats s = stats.computeIfAbsent(calleeId, k -> new Stats());
             String code = blocked.substring(0, blocked.indexOf('|'));
@@ -135,7 +145,7 @@ public final class InlineMethodsPass implements Pass {
           for (Widening w : toWiden) {
             AccessWidener.widen(ctx, id(), caller, w.refOwner(), w.field());
           }
-          inline(caller, m, call, target);
+          inline(caller, m, call, target, spill);
           caller.markCodeModified();
           changed = true;
           Stats s = stats.computeIfAbsent(calleeId, k -> new Stats());
@@ -248,7 +258,7 @@ public final class InlineMethodsPass implements Pass {
   /** Returns {@code "code|explanation"} if the call cannot be inlined, else null. */
   private static String check(
       PassContext ctx, ClassInfo caller, MethodNode m, MethodInsnNode call, MethodRef target,
-      Limits limits, List<Widening> toWiden) {
+      Limits limits, List<Widening> toWiden, List<Type> spill) {
     ClassPool pool = ctx.pool();
     MethodNode callee = target.method();
     ClassInfo owner = target.owner();
@@ -291,11 +301,25 @@ public final class InlineMethodsPass implements Pass {
     if (!returnsWithCleanStack(owner, callee)) {
       return "inline.dirty-stack|It returns with extra values on the operand stack.";
     }
-    if (hasLoop(callee) && valuesBelowArguments(caller, m, call) != 0) {
-      return "inline.loop-in-expression|It contains a loop, and the call is part of a larger"
-          + " expression, so other values wait on the operand stack while it runs. HotSpot cannot"
-          + " compile a loop on the stack (OSR) while values wait there, so once inlined the"
-          + " loop would stay interpreted until the whole method is compiled.";
+    if (hasLoop(callee) && !limits.loops()) {
+      return "inline.has-loop|It contains a loop, so the call costs little next to the work it"
+          + " does. Inlined, the loop could only be compiled by the JIT as part of the caller"
+          + " (on-stack replacement), together with the caller's colder code, which tends to"
+          + " bring deoptimizations and slower code. Only --level size inlines such methods.";
+    }
+    if (hasLoop(callee)) {
+      // HotSpot cannot compile a loop on the stack (OSR) while values wait on the operand stack.
+      // When the call is part of a larger expression, those values are moved to locals around
+      // the inlined body; values that cannot live in a local (objects not yet constructed) block.
+      List<Type> below = valuesBelowArguments(caller, m, call);
+      if (below == null) {
+        return "inline.loop-in-expression|It contains a loop, and the call is part of a larger"
+            + " expression that is still constructing an object (or could not be analyzed), so"
+            + " values would wait on the operand stack while the loop runs. HotSpot cannot"
+            + " compile a loop on the stack (OSR) while values wait there, so once inlined the"
+            + " loop would stay interpreted until the whole method is compiled.";
+      }
+      spill.addAll(below);
     }
     return null;
   }
@@ -334,22 +358,92 @@ public final class InlineMethodsPass implements Pass {
   }
 
   /**
-   * Number of operand stack values below the call's arguments, or -1 if the caller cannot be
-   * analyzed. javac only leaves values there when the call is part of a larger expression.
+   * The types of the operand stack values below the call's arguments, bottom first; empty when
+   * the call is a statement or the start of an expression. {@code null} when they cannot be moved
+   * to locals: the caller cannot be analyzed, or one of them may be an object whose constructor
+   * has not run yet ({@code new X(...)} around the call), which the verifier never lets into a
+   * local.
    */
-  static int valuesBelowArguments(ClassInfo caller, MethodNode m, MethodInsnNode call) {
-    Frame<BasicValue>[] frames;
+  static List<Type> valuesBelowArguments(ClassInfo caller, MethodNode m, MethodInsnNode call) {
+    Frame<BasicValue>[] types;
+    Frame<SourceValue>[] sources;
     try {
-      frames = new Analyzer<>(new BasicInterpreter()).analyze(caller.name(), m);
+      types = new Analyzer<>(new BasicInterpreter()).analyze(caller.name(), m);
+      sources = new Analyzer<>(new SourceInterpreter()).analyze(caller.name(), m);
     } catch (AnalyzerException | RuntimeException e) {
-      return -1;
+      return null;
     }
-    Frame<BasicValue> f = frames[m.instructions.indexOf(call)];
+    int index = m.instructions.indexOf(call);
+    Frame<BasicValue> f = types[index];
     if (f == null) {
-      return 0; // unreachable call
+      return List.of(); // unreachable call
     }
     int args = Type.getArgumentTypes(call.desc).length + (call.getOpcode() == Opcodes.INVOKESTATIC ? 0 : 1);
-    return f.getStackSize() - args;
+    List<Type> below = new ArrayList<>();
+    for (int i = 0; i < f.getStackSize() - args; i++) {
+      BasicValue v = f.getStack(i);
+      if (v.getType() == null
+          || mayBeUninitialized(sources[index].getStack(i), call, new HashSet<>(), sources, m)) {
+        return null;
+      }
+      below.add(v.isReference() ? Type.getObjectType("java/lang/Object") : v.getType());
+    }
+    return below;
+  }
+
+  /**
+   * True if the value may be an object whose constructor has not run yet at {@code call}: a
+   * {@code NEW} not yet matched by its {@code <init>} call, or {@code this} in a constructor before
+   * {@code super(...)}. javac nests {@code NEW}/{@code <init>} pairs like parentheses, so a linear
+   * scan finds the match; anything unusual counts as uninitialized.
+   */
+  private static boolean mayBeUninitialized(SourceValue v, MethodInsnNode call, Set<AbstractInsnNode> seen,
+      Frame<SourceValue>[] sources, MethodNode m) {
+    int callIndex = m.instructions.indexOf(call);
+    for (AbstractInsnNode src : v.insns) {
+      if (!seen.add(src)) {
+        continue;
+      }
+      int op = src.getOpcode();
+      if (op == Opcodes.NEW && !initializedBefore(m, m.instructions.indexOf(src), callIndex)) {
+        return true;
+      }
+      if (op == Opcodes.ALOAD && ((VarInsnNode) src).var == 0 && m.name.equals("<init>")
+          && !initializedBefore(m, -1, callIndex)) {
+        return true;
+      }
+      if (op >= Opcodes.DUP && op <= Opcodes.SWAP) {
+        // A copy: check what it may have copied.
+        Frame<SourceValue> before = sources[m.instructions.indexOf(src)];
+        if (before == null) {
+          return true;
+        }
+        for (int i = 0; i < before.getStackSize(); i++) {
+          if (mayBeUninitialized(before.getStack(i), call, seen, sources, m)) {
+            return true;
+          }
+        }
+      }
+    }
+    return false;
+  }
+
+  /** Whether the object created at {@code from} ({@code -1}: {@code this}) is initialized before {@code to}. */
+  private static boolean initializedBefore(MethodNode m, int from, int to) {
+    if (from > to) {
+      return false;
+    }
+    int depth = 1;
+    for (int i = from + 1; i < to; i++) {
+      AbstractInsnNode insn = m.instructions.get(i);
+      if (insn.getOpcode() == Opcodes.NEW) {
+        depth++;
+      } else if (insn instanceof MethodInsnNode mi && mi.getOpcode() == Opcodes.INVOKESPECIAL
+          && mi.name.equals("<init>") && --depth == 0) {
+        return true;
+      }
+    }
+    return false;
   }
 
   private static boolean returnsWithCleanStack(ClassInfo owner, MethodNode callee) {
@@ -459,7 +553,8 @@ public final class InlineMethodsPass implements Pass {
 
   // ------------------------------------------------------------ transformation
 
-  private static void inline(ClassInfo caller, MethodNode m, MethodInsnNode call, MethodRef target) {
+  private static void inline(
+      ClassInfo caller, MethodNode m, MethodInsnNode call, MethodRef target, List<Type> spill) {
     MethodNode callee = target.method();
     boolean isStatic = (callee.access & Opcodes.ACC_STATIC) != 0;
     int base = m.maxLocals;
@@ -482,6 +577,19 @@ public final class InlineMethodsPass implements Pass {
         out.add(n);
       }
       out.add(new VarInsnNode(Opcodes.ASTORE, base));
+    }
+
+    // Values of the enclosing expression, still on the stack: park them in locals so the
+    // inlined loop runs on an empty stack (see check()).
+    int spillBase = base + callee.maxLocals;
+    int[] spillSlots = new int[spill.size()];
+    int next = spillBase;
+    for (int v = 0; v < spill.size(); v++) {
+      spillSlots[v] = next;
+      next += spill.get(v).getSize();
+    }
+    for (int v = spill.size() - 1; v >= 0; v--) {
+      out.add(new VarInsnNode(spill.get(v).getOpcode(Opcodes.ISTORE), spillSlots[v]));
     }
 
     // Copy the body with locals shifted, returns turned into jumps to the end.
@@ -524,9 +632,23 @@ public final class InlineMethodsPass implements Pass {
       out.add(copy);
     }
     out.add(end);
+    if (!spill.isEmpty()) {
+      Type result = Type.getReturnType(callee.desc);
+      int resultSlot = next;
+      if (result.getSort() != Type.VOID) {
+        out.add(new VarInsnNode(result.getOpcode(Opcodes.ISTORE), resultSlot));
+        next += result.getSize();
+      }
+      for (int v = 0; v < spill.size(); v++) {
+        out.add(new VarInsnNode(spill.get(v).getOpcode(Opcodes.ILOAD), spillSlots[v]));
+      }
+      if (result.getSort() != Type.VOID) {
+        out.add(new VarInsnNode(result.getOpcode(Opcodes.ILOAD), resultSlot));
+      }
+    }
     m.instructions.insert(call, out);
     m.instructions.remove(call);
-    m.maxLocals = base + callee.maxLocals;
+    m.maxLocals = Math.max(base + callee.maxLocals, next);
     m.maxStack = m.maxStack + callee.maxStack + 1;
   }
 

@@ -317,15 +317,25 @@ final class AdviceEngine {
             "Very large methods run interpreted or are optimized poorly.",
             "Split the large callers listed below into smaller methods.",
             ids(list));
+        case "inline.has-loop" -> add("info", "Inlining",
+            list.size() + " method(s) with loops left as calls",
+            "These methods contain a loop, so calling them costs little next to the work they do."
+                + " Inlined, the loop could only be compiled by the JIT as part of the caller"
+                + " (on-stack replacement), together with the caller's colder code; on the"
+                + " hot-path example that caused deoptimizations and made the program 8% slower.",
+            "None at runtime. The methods stay in the output, so it is a little larger.",
+            "Nothing to do. --level size inlines them anyway when size matters more.",
+            ids(list));
         case "inline.loop-in-expression" -> add("low", "Inlining",
-            list.size() + " method(s) with loops not inlined into an expression",
-            "These methods contain a loop and are called in the middle of an expression, e.g."
-                + " total += countPrimes(n). Inlined there, the loop would run while other values"
-                + " wait on the operand stack, and HotSpot cannot compile such a loop on the stack"
-                + " (OSR): it would run interpreted.",
+            list.size() + " method(s) with loops not inlined into a constructor call",
+            "These methods contain a loop and are called while an object is being constructed,"
+                + " e.g. new Result(countPrimes(n)). Ristretto normally moves the values waiting on"
+                + " the operand stack to local variables so the inlined loop runs on an empty stack"
+                + " (HotSpot cannot compile a loop on the stack, OSR, otherwise). An object whose"
+                + " constructor has not run yet cannot be moved to a local, so these calls stay.",
             "Each call keeps its invocation cost, which is small next to the loop it runs.",
-            "If you want them inlined, assign the result to a local variable first"
-                + " (int primes = countPrimes(n); total += primes;). Otherwise nothing to do.",
+            "If you want them inlined, compute the argument into a local variable first"
+                + " (int primes = countPrimes(n); new Result(primes)). Otherwise nothing to do.",
             ids(list));
         default -> add("info", "Inlining", list.size() + " inlining opportunities were blocked",
             "Reason: " + reason, "See each event for details.", "See each event for details.",

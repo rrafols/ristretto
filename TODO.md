@@ -77,8 +77,9 @@ The same method compiles differently depending on the JVM vendor and version, th
 - [ ] A `JitProbe` interface, to add when a second engine (Graal, OpenJ9) arrives.
 - [ ] Warm-up view: time to reach C2 for hot methods as its own chart, plus startup-only runs.
 
-What B1 already found: inlining a method that contains a loop into the middle of an expression leaves values on the operand stack during the loop. HotSpot then cannot compile that loop on the stack (OSR) and it runs interpreted: a 4× slowdown on the hot-path example. The inliner now refuses that case (`inline.loop-in-expression`).
-- [ ] Inliner: spill the waiting stack values to locals before the inlined loop instead of refusing to inline.
+What B1 already found, and what changed in the inliner because of it:
+- Inlining a method with a loop into the middle of an expression left values on the operand stack during the loop. HotSpot cannot compile such a loop on the stack (OSR), so it ran interpreted: a 4× slowdown on hot-path. The inliner now moves those values to locals around the inlined body; only calls inside a constructor call (`new X(loop())`) are still refused (`inline.loop-in-expression`).
+- Even then, inlining loop methods into `main` made hot-path 8% slower: the loop gets compiled only as part of the caller, with its colder code, and deoptimizes (unloaded classes, unlinked `invokedynamic`). Loop methods are now inlined only at `--level size` (`inline.has-loop` otherwise).
 
 ### B2. Machine code
 

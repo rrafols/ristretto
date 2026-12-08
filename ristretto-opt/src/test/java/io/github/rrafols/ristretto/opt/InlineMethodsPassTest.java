@@ -3,6 +3,7 @@ package io.github.rrafols.ristretto.opt;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import io.github.rrafols.ristretto.config.OptimizationLevel;
 import io.github.rrafols.ristretto.journal.EventKind;
 import org.junit.jupiter.api.Test;
 import org.objectweb.asm.Opcodes;
@@ -13,7 +14,7 @@ class InlineMethodsPassTest {
 
   @Test
   void smallAndSingleUseMethodsAreInlinedAndThenRemoved() throws Throwable {
-    Fixture f = Fixture.of(KEEP, "p/Main.java", """
+    Fixture f = Fixture.of(KEEP, OptimizationLevel.SIZE, "p/Main.java", """
         package p;
         public class Main {
           private static int square(int v) { return v * v; }
@@ -39,29 +40,94 @@ class InlineMethodsPassTest {
   }
 
   @Test
-  void loopsAreNotInlinedIntoTheMiddleOfAnExpression() throws Throwable {
-    // Inlined here, the loop would run with 'total' waiting on the operand stack, and HotSpot
-    // cannot compile such a loop on the stack (OSR fails with "non-empty stack").
-    Fixture f = Fixture.of(KEEP, "p/Main.java", """
+  void loopsInTheMiddleOfAnExpressionRunOnAnEmptyStack() throws Throwable {
+    // Inlined as is, the loop would run with 'total' (and the builder) waiting on the operand
+    // stack, and HotSpot cannot compile such a loop on the stack (OSR fails with "non-empty
+    // stack"). The inliner parks those values in locals around the inlined body.
+    Fixture f = Fixture.of(KEEP, OptimizationLevel.SIZE, "p/Main.java", """
         package p;
         public class Main {
           private static int count(int n) { int c = 0; for (int i = 0; i < n; i++) { c += i % 3; } return c; }
-          private static int twice(int n) { int c = 0; for (int i = 0; i < n; i++) { c += i; } return c; }
-          public static long run(int n) {
+          private static int count2(int n) { int c = 0; for (int i = 0; i < n; i++) { c += i % 5; } return c; }
+          private static long wide(int n) { long c = 0; for (int i = 0; i < n; i++) { c += i; } return c; }
+          private static long wide2(int n) { long c = 0; for (int i = 0; i < n; i++) { c += 2 * i; } return c; }
+          private static void spin(int n) { for (int i = 0; i < n; i++) { Thread.onSpinWait(); } }
+          public static String run(int n) {
             long total = 5;
             total += count(n);
-            int t = twice(n);
-            return total + t;
+            double d = 1.5 * wide(n);
+            int[] a = {1, 2};
+            a[1] += count2(n + 1);
+            StringBuilder sb = new StringBuilder();
+            sb.append(total).append(':').append(wide2(n + 2)).append(':').append(d).append(':').append(a[1]);
+            return sb.toString();
           }
+          public static int stmt(int n) { spin(n); return n; }
         }""");
     Object before = f.call("p.Main", "run", 100);
     f.run(new InlineMethodsPass());
     f.flush();
     assertThat(f.method("p/Main", "run").instructions.toArray())
-        .anyMatch(i -> i instanceof org.objectweb.asm.tree.MethodInsnNode m && m.name.equals("count"))
-        .noneMatch(i -> i instanceof org.objectweb.asm.tree.MethodInsnNode m && m.name.equals("twice"));
-    assertThat(f.events(EventKind.BLOCKED, "inline.loop-in-expression")).hasSize(1);
+        .noneMatch(i -> i instanceof org.objectweb.asm.tree.MethodInsnNode m
+            && m.name.matches("count2?|wide2?"));
+    assertThat(f.events(EventKind.BLOCKED, "inline.loop-in-expression")).isEmpty();
     assertThat(f.call("p.Main", "run", 100)).isEqualTo(before);
+    assertThat(f.call("p.Main", "stmt", 3)).isEqualTo(3);
+    assertThat(stackAtBackwardJumps(f.method("p/Main", "run"))).as("loops run on an empty stack")
+        .containsOnly(0);
+  }
+
+  @Test
+  void loopsInsideAConstructorCallAreNotInlined() throws Throwable {
+    // new Box(count(n)): the Box is not constructed yet while count runs, and such a value
+    // cannot be stored in a local.
+    Fixture f = Fixture.of(KEEP, OptimizationLevel.SIZE, "p/Main.java", """
+        package p;
+        public class Main {
+          static final class Box { final int v; Box(int v) { this.v = v; } }
+          private static int count(int n) { int c = 0; for (int i = 0; i < n; i++) { c += i % 3; } return c; }
+          public static int run(int n) { return new Box(count(n)).v + 1; }
+        }""");
+    Object before = f.call("p.Main", "run", 100);
+    f.run(new InlineMethodsPass());
+    f.flush();
+    assertThat(f.events(EventKind.BLOCKED, "inline.loop-in-expression")).isNotEmpty();
+    assertThat(f.call("p.Main", "run", 100)).isEqualTo(before);
+  }
+
+  @Test
+  void loopsAreInlinedOnlyForSize() throws Throwable {
+    String src = """
+        package p;
+        public class Main {
+          private static int count(int n) { int c = 0; for (int i = 0; i < n; i++) { c += i % 3; } return c; }
+          public static int run(int n) { int c = count(n); return c + 1; }
+        }""";
+    for (OptimizationLevel level : OptimizationLevel.values()) {
+      Fixture f = Fixture.of(KEEP, level, "p/Main.java", src);
+      f.run(new InlineMethodsPass());
+      f.flush();
+      boolean inlined = f.method("p/Main", "run").instructions.size() > 0
+          && java.util.Arrays.stream(f.method("p/Main", "run").instructions.toArray())
+              .noneMatch(i -> i instanceof org.objectweb.asm.tree.MethodInsnNode m && m.name.equals("count"));
+      assertThat(inlined).as(level.toString()).isEqualTo(level == OptimizationLevel.SIZE);
+      assertThat(f.events(EventKind.BLOCKED, "inline.has-loop")).as(level.toString())
+          .hasSize(level == OptimizationLevel.SIZE ? 0 : 1);
+    }
+  }
+
+  private static java.util.List<Integer> stackAtBackwardJumps(org.objectweb.asm.tree.MethodNode m)
+      throws Exception {
+    var frames = new org.objectweb.asm.tree.analysis.Analyzer<>(
+        new org.objectweb.asm.tree.analysis.BasicInterpreter()).analyze("p/Main", m);
+    java.util.List<Integer> sizes = new java.util.ArrayList<>();
+    for (int i = 0; i < m.instructions.size(); i++) {
+      if (m.instructions.get(i) instanceof org.objectweb.asm.tree.JumpInsnNode j
+          && m.instructions.indexOf(j.label) < i && frames[i] != null) {
+        sizes.add(frames[m.instructions.indexOf(j.label)].getStackSize());
+      }
+    }
+    return sizes;
   }
 
   @Test

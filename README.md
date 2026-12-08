@@ -105,7 +105,7 @@ The passes run in rounds until nothing changes. Shrinking runs again after every
 
 With `-allowaccessmodification` (or `--allow-access-modification`), private fields may be widened so that their accessors can be inlined across classes. Each widening is journaled.
 
-**Levels** (`--level`): `balanced` (default), `size` (strips line numbers too and runs more rounds), `speed` (inlines more aggressively and keeps callers small for the JIT).
+**Levels** (`--level`): `balanced` (default), `size` (strips line numbers too and runs more rounds), `speed` (inlines more aggressively and keeps callers small for the JIT). Methods that contain a loop are inlined only at `size`: their call costs little next to the loop, and once inlined the JIT can only compile the loop as part of the caller, which on the hot-path example made the program 8% slower.
 
 ### Obfuscating
 
