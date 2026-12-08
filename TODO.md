@@ -30,9 +30,9 @@ What is still missing is attribution **per pass** and per-change evidence beyond
 
 ### A1. Exact impact and evidence
 
-- [ ] Take a `ClassFileStats` snapshot of every class after each pass, so every pass has an exact byte delta per class. Replace the estimated `bytesSaved` with measured values.
-- [ ] Overview waterfall: original size → shrink → inline → peephole → strip → rename → final, with exact deltas.
-- [ ] The same breakdown per class and per method, plus a stepper through the bytecode after each pass.
+- [x] A `ClassFileStats` snapshot of every class after each pass run (`ReportInput.sizeSteps`, `sizeSteps` in `report.json`), so every pass has an exact byte delta per class and per part (code, stack maps, constant pool, debug info…). Passes show measured sizes; per-event figures stay estimates.
+- [x] Waterfall by pass on the Passes page (input → re-encoding → shrink → … → mangle → output) and a step-by-step table on each class page.
+- [ ] Per method, plus a stepper through the bytecode after each pass (needs method-level snapshots; class-level ones are cheap enough to take always).
 - [ ] A **change card** for every single change (today: one card per type of change, with the explanation shared by all items):
   - **What:** e.g. `invokevirtual Item.getStock()` became `getfield Item.stock`.
   - **Why it was allowed:** the evidence the decision used, e.g. single implementation (receiver classes considered), field accessible or widened, no static initializer involved.

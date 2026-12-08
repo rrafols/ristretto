@@ -18,6 +18,12 @@ class ChartsTest {
   }
 
   @Test
+  void byteAxesUseRoundKilobytes() {
+    assertThat(Charts.byteTicks(31_700)).containsExactly(0, 10_240, 20_480, 30_720, 40_960);
+    assertThat(Charts.byteTicks(900)).containsExactly(0, 250, 500, 750, 1000);
+  }
+
+  @Test
   void escapesMarkup() {
     assertThat(Charts.esc("a<b>&\"c'")).isEqualTo("a&lt;b&gt;&amp;&quot;c&#39;");
     assertThat(Charts.esc(null)).isEmpty();

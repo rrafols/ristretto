@@ -93,6 +93,15 @@ class RistrettoTest {
     JsonNode json = new ObjectMapper().readTree(report.resolve("report.json").toFile());
     assertThat(json.get("events").size()).isPositive();
     assertThat(json.get("summary")).isNotNull();
+    // Exact sizes after every pass run: the last one is the output.
+    JsonNode steps = json.get("sizeSteps");
+    assertThat(steps.size()).isEqualTo(json.get("passRuns").size() + 1);
+    long finalTotal = 0;
+    for (byte[] b : outputClasses(dir.resolve("out.jar")).values()) {
+      finalTotal += b.length;
+    }
+    assertThat(steps.get(steps.size() - 1).get("total").asLong()).isEqualTo(finalTotal);
+    assertThat(Files.readString(report.resolve("passes.html"))).contains("Size, step by step");
     assertThat(Files.readString(report.resolve("removed.html"))).contains("app.Legacy");
     assertThat(Files.readString(report.resolve("classes/app.Calculator.html"))).contains("unused()");
 
@@ -184,5 +193,17 @@ class RistrettoTest {
       }
     }
     return broken;
+  }
+
+  private static java.util.Map<String, byte[]> outputClasses(Path jar) throws Exception {
+    java.util.Map<String, byte[]> out = new java.util.TreeMap<>();
+    try (var z = new java.util.zip.ZipFile(jar.toFile())) {
+      for (var e : java.util.Collections.list(z.entries())) {
+        if (e.getName().endsWith(".class")) {
+          out.put(e.getName(), z.getInputStream(e).readAllBytes());
+        }
+      }
+    }
+    return out;
   }
 }

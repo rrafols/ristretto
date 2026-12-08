@@ -43,6 +43,21 @@
 </section>
 @endif
 
+@if(!page.sizeSteps().isEmpty())
+<section class="card">
+  <h2>Size, step by step</h2>
+  <p class="muted">The class file measured after every pass that changed it (exact, uncompressed). See <a href="../passes.html">Passes</a> for what each pass does.</p>
+  <table class="data compact">
+    <thead><tr><th>Step</th><th>Run</th><th class="num">Size</th><th class="num">Change</th><th>Where</th></tr></thead>
+    <tbody>
+    @for(var s : page.sizeSteps())
+      <tr><td>${s.step()}</td><td>${s.round()}</td><td class="num">${s.size()}</td><td class="num"><span class="delta ${s.changeCss()}">${s.change()}</span></td><td class="why">${s.parts()}</td></tr>
+    @endfor
+    </tbody>
+  </table>
+</section>
+@endif
+
 @if(!page.runtimeMethods().isEmpty())
 <section class="card">
   <h2>At runtime</h2>

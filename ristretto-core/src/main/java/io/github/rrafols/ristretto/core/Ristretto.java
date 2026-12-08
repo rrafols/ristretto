@@ -26,6 +26,7 @@ import io.github.rrafols.ristretto.mangle.ManglePass;
 import io.github.rrafols.ristretto.mangle.Mapping;
 import io.github.rrafols.ristretto.mangle.MappingWriter;
 import io.github.rrafols.ristretto.model.ClassBytes;
+import io.github.rrafols.ristretto.report.ClassFileStats;
 import io.github.rrafols.ristretto.model.ClassInfo;
 import io.github.rrafols.ristretto.model.ClassPool;
 import io.github.rrafols.ristretto.model.CompositeLibrary;
@@ -86,6 +87,19 @@ public final class Ristretto {
 
   public static RunResult run(RistrettoOptions options) throws IOException {
     return new Ristretto(options).execute();
+  }
+
+  /** Every program class as it would be written now, by original name. */
+  private static Map<String, ClassFileStats> measure(ClassPool pool) {
+    Map<String, ClassFileStats> sizes = new HashMap<>();
+    for (ClassInfo c : pool.programClasses()) {
+      try {
+        sizes.put(c.originalName(), ClassFileStats.parse(ClassBytes.write(c, pool)));
+      } catch (RuntimeException e) {
+        // Not writable at this point (the final write reports it); leave it unmeasured.
+      }
+    }
+    return sizes;
   }
 
   private void phase(String name) {
@@ -218,7 +232,16 @@ public final class Ristretto {
     OptimizationLevel level = o.level;
     AttributePolicy attributes = AttributePolicy.of(config, level);
     PassContext ctx = new PassContext(pool, config, keep, journal, level, attributes);
-    PassManager passes = new PassManager(ctx);
+    // With a report, every class is measured after every pass run, so each pass gets an exact
+    // byte count per class (the events' own figures are estimates).
+    List<ReportInput.SizeStep> sizeSteps = new ArrayList<>();
+    java.util.function.IntConsumer measure = run -> {
+      if (o.reportDir != null) {
+        sizeSteps.add(new ReportInput.SizeStep(run, measure(pool)));
+      }
+    };
+    measure.accept(-1);
+    PassManager passes = new PassManager(ctx, measure);
     ctx.setRound(0);
     passes.run(new ShrinkPass());
     int rounds = 0;
@@ -347,7 +370,8 @@ public final class Ristretto {
             metrics,
             profile,
             verifyErrors,
-            runtime);
+            runtime,
+            sizeSteps);
     Path reportIndex = null;
     if (o.reportDir != null) {
       reportIndex = HtmlReport.write(input, o.reportDir);

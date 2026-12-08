@@ -348,7 +348,7 @@ final class ChangesBuilder {
             new Charts.LegendItem("viz-save", "bar", "reduction"),
             new Charts.LegendItem("viz-grow", "bar", "growth")))
         + Charts.waterfall(rows, "Class file size from input to output, by cause",
-            v -> Fmt.bytes(Math.round(v)));
+            Charts.BYTES);
   }
 
   String savedTotal() {

@@ -204,7 +204,17 @@ public final class Views {
       String bytes,
       String reason) {}
 
-  public record PassRunRow(String round, String time, int events, boolean changed) {}
+  public record PassRunRow(
+      String round, String time, int events, boolean changed, String size, String sizeCss) {}
+
+  /** One pass run, measured: program size after it and what changed. */
+  public record StepRow(
+      String pass, String round, String sizeAfter, String change, String changeCss, String parts,
+      int classesChanged) {}
+
+  /** One step in a class's size history. */
+  public record ClassStepRow(
+      String step, String round, String size, String change, String changeCss, String parts) {}
 
   public record PassSection(
       String id,
@@ -216,7 +226,7 @@ public final class Views {
       List<EventRow> events,
       int totalEvents) {}
 
-  public record PassesPage(List<PassSection> sections) {}
+  public record PassesPage(List<PassSection> sections, String stepsChart, List<StepRow> steps) {}
 
   // ------------------------------------------------------------------ explorer
 
@@ -304,6 +314,7 @@ public final class Views {
       InstanceSizeView instanceSize,
       List<EventRow> blocked,
       List<JitMethodRow> runtimeMethods,
+      List<ClassStepRow> sizeSteps,
       Link superClass,
       List<Link> interfaces,
       List<Link> subclasses,

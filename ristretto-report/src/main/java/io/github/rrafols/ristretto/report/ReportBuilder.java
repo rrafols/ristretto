@@ -41,11 +41,13 @@ final class ReportBuilder {
   private final ReportContext ctx;
   private final ChangesBuilder changes;
   private final RuntimeBuilder runtime;
+  private final StepsBuilder steps;
 
   ReportBuilder(ReportContext ctx) {
     this.ctx = ctx;
     this.changes = new ChangesBuilder(ctx);
     this.runtime = new RuntimeBuilder(ctx);
+    this.steps = new StepsBuilder(ctx, this::roundLabel);
   }
 
   RuntimePage runtime() {
@@ -326,19 +328,26 @@ final class ReportBuilder {
       runs.computeIfAbsent(r.pass(), k -> new ArrayList<>()).add(r);
     }
     List<PassSection> sections = new ArrayList<>();
+    Map<Integer, Long> deltas = steps.runDeltas();
+    List<PassRun> all = ctx.in.journal().passRuns();
     runs.forEach((id, list) -> {
       List<Event> events = new ArrayList<>();
       List<PassRunRow> rows = new ArrayList<>();
       for (PassRun r : list) {
         events.addAll(ctx.events.subList(r.firstEvent(), r.endEvent()));
-        rows.add(new PassRunRow(roundLabel(r.round()), Fmt.millis(r.nanos() / 1_000_000), r.eventCount(), r.changed()));
+        Long delta = deltas.get(all.indexOf(r));
+        rows.add(new PassRunRow(roundLabel(r.round()), Fmt.millis(r.nanos() / 1_000_000), r.eventCount(), r.changed(),
+            delta == null ? "" : delta == 0 ? "0" : StepsBuilder.signed(delta),
+            delta == null ? "neutral" : Fmt.changeCss(0, delta)));
       }
       long bytes = events.stream().mapToLong(Event::bytesSaved).sum();
+      String measured = steps.passTotal(id);
       sections.add(new PassSection(id, list.get(0).title(), PassDescriptions.TEXT.getOrDefault(id, ""),
-          rows, kinds(events), bytes > 0 ? "≈" + Fmt.bytes(bytes) : "",
+          rows, kinds(events),
+          !measured.isEmpty() ? "Measured: " + measured : bytes > 0 ? "Estimated savings: ≈" + Fmt.bytes(bytes) : "",
           events.stream().limit(MAX_EVENTS_PER_PASS).map(e -> row(e, "")).toList(), events.size()));
     });
-    return new PassesPage(sections);
+    return new PassesPage(sections, steps.chart(), steps.rows());
   }
 
   // ------------------------------------------------------------------ explorer
@@ -545,6 +554,7 @@ final class ReportBuilder {
         instance == null ? null : changes.instanceView(instance, root),
         ctx.eventsOfClass(cls).stream().filter(e -> e.kind() == EventKind.BLOCKED).map(e -> row(e, root)).toList(),
         runtime.classMethods(cls, root),
+        steps.classSteps(cls),
         node.superName == null ? null : classLink(node.superName, root), interfaces, subclasses,
         why, nameReason, members, events, diffs);
   }

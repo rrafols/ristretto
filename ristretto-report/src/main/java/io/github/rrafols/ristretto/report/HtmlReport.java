@@ -106,6 +106,20 @@ public final class HtmlReport {
     summary.put("classesAfter", in.finalClasses().size());
     json.put("summary", summary);
     json.put("passRuns", in.journal().passRuns());
+    if (in.sizeSteps() != null && !in.sizeSteps().isEmpty()) {
+      // Exact class file bytes after each pass run (-1: before the first), per class and in total.
+      List<Map<String, Object>> sizes = new java.util.ArrayList<>();
+      for (ReportInput.SizeStep step : in.sizeSteps()) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("passRun", step.passRun());
+        m.put("total", step.total());
+        Map<String, Integer> classes = new java.util.TreeMap<>();
+        step.classes().forEach((c, st) -> classes.put(c, st.size()));
+        m.put("classes", classes);
+        sizes.add(m);
+      }
+      json.put("sizeSteps", sizes);
+    }
     json.put("phases", in.journal().phases());
     json.put("advice", advice);
     json.put("events", ctx.events);

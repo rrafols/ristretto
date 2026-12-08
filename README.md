@@ -61,7 +61,7 @@ examples/run.sh kitchen-sink     # builds, optimizes, runs both versions and com
 | **Advice** | Findings with *why it matters* and *how to avoid it*: dead code, write-only fields, reflection the analysis can't see, methods that couldn't be inlined, overly broad keep rules |
 | **Critical methods** | Methods ranked by a JFR CPU profile (`--profile app.jfr`), or by a static heuristic (loops, call sites, size) without one, with a chart of the top 15, along with what was done and what was blocked |
 | **Runtime** | With `--jit`: both versions run on one or more JDKs and compared through the JIT (time, compilations, failed compilations, deoptimizations, code cache, C2 coverage), each runtime's environment, findings, whether HotSpot already inlined what Ristretto inlined, and a compilation timeline per method |
-| **Passes** | Every optimization pass and round, with timings and the events each one produced |
+| **Passes** | Every optimization pass and round, with timings, the events each one produced, and its exact effect on size: every class is measured after every pass run (a waterfall by pass, and which parts of the class files changed). Class pages show the same history per class |
 | **Explorer** | Package tree, plus one page per class: a one-sentence summary of what happened to it and what it was worth, the changes with their reasons, fate, new name, why it was kept (a chain back to the rule or entry point), each member's fate, and before/after bytecode diffs |
 | **Removed** | Everything that was removed, grouped by reason |
 | **Keep rules** | Each rule and what it matched; rules that matched nothing are flagged |

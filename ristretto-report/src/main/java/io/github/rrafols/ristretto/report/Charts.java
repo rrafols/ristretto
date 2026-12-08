@@ -222,7 +222,7 @@ final class Charts {
       this.axisFormat = axisFormat;
       int longest = labels.stream().mapToInt(String::length).max().orElse(4);
       this.labelWidth = Math.min(240, Math.max(60, longest * 7 + 12));
-      this.ticks = ticks(max);
+      this.ticks = axisFormat == BYTES ? byteTicks(max) : ticks(max);
       this.max = ticks[ticks.length - 1];
     }
 
@@ -273,6 +273,18 @@ final class Charts {
     String close(StringBuilder svg) {
       return svg.append("</svg>").toString();
     }
+  }
+
+  /** Axis format for byte counts; its ticks fall on round KB or MB values. */
+  static final DoubleFunction<String> BYTES = v -> Fmt.bytes(Math.round(v));
+
+  static double[] byteTicks(double max) {
+    double unit = max >= 2 * 1024 * 1024 ? 1024 * 1024 : max >= 2 * 1024 ? 1024 : 1;
+    double[] t = ticks(max / unit);
+    for (int i = 0; i < t.length; i++) {
+      t[i] *= unit;
+    }
+    return t;
   }
 
   /** Round tick values from zero to at least {@code max}, about four steps. */
