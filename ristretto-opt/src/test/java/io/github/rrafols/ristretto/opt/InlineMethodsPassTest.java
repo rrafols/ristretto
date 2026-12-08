@@ -37,6 +37,10 @@ class InlineMethodsPassTest {
     assertThat(f.method("p/Main", "once")).isNull();
     assertThat(f.call("p.Main", "run", 3)).isEqualTo(before);
     assertThat(f.events(EventKind.INLINED, "inline.method")).isNotEmpty();
+    var once = f.events(EventKind.INLINED, "inline.method").stream()
+        .filter(e -> e.target().id().equals("p/Main#once(IJLjava/lang/String;)I")).findFirst().orElseThrow();
+    assertThat(once.evidence()).anyMatch(v -> v.startsWith("Static method"))
+        .anyMatch(v -> v.startsWith("Called from one place only"));
   }
 
   @Test

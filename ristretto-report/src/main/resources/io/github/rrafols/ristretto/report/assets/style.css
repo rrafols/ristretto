@@ -277,6 +277,9 @@ details.explain dt { font-weight: 600; }
 details.explain dd { margin: 0; }
 table.change-items { margin-top: .3rem; }
 ul.item-details { margin: .2rem 0 0; padding-left: 1.1rem; color: var(--muted); font-size: .86rem; }
+details.evidence { margin-top: .25rem; font-size: .86rem; }
+details.evidence > summary { cursor: pointer; color: var(--accent, inherit); }
+details.evidence ul { margin: .2rem 0 0; padding-left: 1.1rem; color: var(--muted); }
 table.change-items { table-layout: fixed; }
 table.change-items td.target { width: 36%; }
 table.change-items td.num { width: 6rem; }

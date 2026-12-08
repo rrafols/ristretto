@@ -42,6 +42,8 @@ public final class MakeFinalPass implements Pass {
             .summary("Made class final")
             .detail("No class in the program extends it.")
             .reason("final.class")
+            .evidence("Ristretto sees the whole program, and no class in it extends this one.")
+            .evidence(ctx.keep().isKept(c.name()) ? "" : "No keep rule asks for the class to stay extensible.")
             .log();
         changed = true;
         continue;

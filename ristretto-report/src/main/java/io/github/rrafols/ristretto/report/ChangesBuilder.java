@@ -129,7 +129,7 @@ final class ChangesBuilder {
       cut.add("… and " + (lines.size() - MAX_DETAIL_LINES) + " more");
       lines = cut;
     }
-    return new ChangeItem(target, summary, lines,
+    return new ChangeItem(target, summary, lines, e.evidence(),
         e.bytesSaved() > 0 ? "≈" + Fmt.bytes(e.bytesSaved()) : "");
   }
 

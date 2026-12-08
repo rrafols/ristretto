@@ -84,7 +84,9 @@ public final class Views {
   // ------------------------------------------------------------------- changes
 
   /** One change: what it was applied to, what happened, and the specifics. */
-  public record ChangeItem(Link target, String summary, List<String> details, String bytes) {}
+  /** One change; {@code evidence} lists the facts that made it allowed. */
+  public record ChangeItem(
+      Link target, String summary, List<String> details, List<String> evidence, String bytes) {}
 
   /** All changes of one type, with the explanation shared by all of them. */
   public record ChangeGroup(

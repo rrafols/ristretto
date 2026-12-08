@@ -85,6 +85,7 @@ public final class InlineMethodsPass implements Pass {
 
   private static final class Stats {
     int inlined;
+    final java.util.Set<String> evidence = new java.util.LinkedHashSet<>();
     final TreeSet<String> callers = new TreeSet<>();
     String why;
     final Map<String, String> blocked = new LinkedHashMap<>();
@@ -155,6 +156,29 @@ public final class InlineMethodsPass implements Pass {
           s.inlined++;
           s.callers.add(caller.originalId(m));
           s.why = cand.singleSite() && cand.size() > limits.small() ? "only call site" : "small method";
+          s.evidence.add(InlineTrivialPass.howTargetIsKnown(pool, call, target));
+          s.evidence.add(cand.singleSite() && cand.size() > limits.small()
+              ? "Called from one place only, and " + cand.size() + " instructions (limit for a"
+                  + " single call site: " + limits.singleSite() + "), so the method itself goes away."
+              : cand.size() + " instructions, within the small-method limit of " + limits.small() + ".");
+          s.evidence.add("The caller stays within " + limits.callerMax() + " instructions, so the JIT"
+              + " can still compile it well.");
+          if (call.getOpcode() != Opcodes.INVOKESTATIC) {
+            s.evidence.add("A null check on the receiver keeps the NullPointerException the call"
+                + " would have thrown.");
+          } else if (!caller.name().equals(target.owner().name())) {
+            s.evidence.add("Calling it could not trigger a static initializer that the caller"
+                + " would not run anyway.");
+          }
+          for (Widening w : toWiden) {
+            s.evidence.add("It reads " + JavaNames.className(w.field().owner().originalName()) + "."
+                + w.field().field().name + ", made accessible to the caller (see Access widened).");
+          }
+          if (!spill.isEmpty()) {
+            s.evidence.add("It contains a loop and was inlined into an expression: the "
+                + spill.size() + " value" + (spill.size() == 1 ? "" : "s") + " waiting on the operand"
+                + " stack were moved to locals, so the JIT can still compile the loop on its own.");
+          }
           inlinedHere.merge(JavaNames.pretty(calleeId), 1, Integer::sum);
         }
         if (!inlinedHere.isEmpty()) {
@@ -670,6 +694,7 @@ public final class InlineMethodsPass implements Pass {
                     "Callers:\n"
                         + s.callers.stream().map(JavaNames::pretty).collect(Collectors.joining("\n")))
                 .reason("inline.method")
+                .evidence(s.evidence)
                 .log();
           }
           s.blocked.forEach(

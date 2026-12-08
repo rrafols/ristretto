@@ -28,6 +28,18 @@ public final class Journal {
       String detail,
       String reasonCode,
       int bytesSaved) {
+    return record(kind, pass, target, summary, detail, reasonCode, bytesSaved, List.of());
+  }
+
+  public synchronized Event record(
+      EventKind kind,
+      String pass,
+      Target target,
+      String summary,
+      String detail,
+      String reasonCode,
+      int bytesSaved,
+      List<String> evidence) {
     Event e =
         new Event(
             events.size(),
@@ -38,7 +50,8 @@ public final class Journal {
             Objects.requireNonNull(summary),
             detail == null ? "" : detail,
             reasonCode == null ? "" : reasonCode,
-            bytesSaved);
+            bytesSaved,
+            evidence);
     events.add(e);
     return e;
   }
@@ -88,6 +101,7 @@ public final class Journal {
     private String detail = "";
     private String reason = "";
     private int bytes;
+    private final List<String> evidence = new ArrayList<>();
 
     private Builder(EventKind kind, String pass, Target target) {
       this.kind = kind;
@@ -110,13 +124,26 @@ public final class Journal {
       return this;
     }
 
+    /** One fact that made the change allowed; blank lines are ignored. */
+    public Builder evidence(String fact) {
+      if (fact != null && !fact.isBlank()) {
+        evidence.add(fact);
+      }
+      return this;
+    }
+
+    public Builder evidence(java.util.Collection<String> facts) {
+      facts.forEach(this::evidence);
+      return this;
+    }
+
     public Builder bytes(int bytesSaved) {
       this.bytes = bytesSaved;
       return this;
     }
 
     public Event log() {
-      return record(kind, pass, target, summary, detail, reason, bytes);
+      return record(kind, pass, target, summary, detail, reason, bytes, evidence);
     }
   }
 }

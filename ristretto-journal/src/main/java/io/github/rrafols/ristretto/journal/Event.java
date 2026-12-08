@@ -13,6 +13,8 @@ package io.github.rrafols.ristretto.journal;
  * @param reasonCode machine readable code used to group events and derive advice, e.g. {@code
  *     inline.field-not-accessible}
  * @param bytesSaved estimated bytes saved (0 when unknown or not applicable)
+ * @param evidence the facts that made the change allowed, one per line (may be empty), e.g.
+ *     "the only implementation among the 2 classes that can receive the call"
  */
 public record Event(
     long seq,
@@ -23,4 +25,15 @@ public record Event(
     String summary,
     String detail,
     String reasonCode,
-    int bytesSaved) {}
+    int bytesSaved,
+    java.util.List<String> evidence) {
+
+  public Event {
+    evidence = evidence == null ? java.util.List.of() : java.util.List.copyOf(evidence);
+  }
+
+  public Event(long seq, EventKind kind, String pass, int round, Target target, String summary,
+      String detail, String reasonCode, int bytesSaved) {
+    this(seq, kind, pass, round, target, summary, detail, reasonCode, bytesSaved, java.util.List.of());
+  }
+}
