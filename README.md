@@ -164,6 +164,15 @@ ristretto --in <jar|dir>... --out <jar|dir> [options]
 
 Exit codes: `0` success, `2` usage or configuration error, `3` the output failed verification.
 
+To translate a stack trace of the optimized program back to the original names and lines:
+
+```bash
+ristretto retrace map.txt crash.txt
+java -jar app-min.jar 2>&1 | ristretto retrace map.txt
+```
+
+Inlined code keeps line numbers of its own (except with `--level size`, which drops all line numbers), and the mapping records which inlined methods each of them stands for, as ProGuard and R8 do. A frame in inlined code becomes one frame per inlined method again, with the original lines. Other ProGuard/R8 retrace tools read the same mapping.
+
 ### From Java
 
 ```java
@@ -252,7 +261,6 @@ The integration tests (`ristretto-it`) compile the example programs and a "stres
 
 - **JVM bytecode only.** It doesn't produce Android dex, and there is no Gradle plugin yet (use the CLI, the Maven plugin or the Java API).
 - There is no class merging or argument removal yet.
-- Inlined code has no line numbers of its own: a stack trace points at the call site.
 - Reflection with computed names, and frameworks that rely on it (DI containers, JSON mappers, ORMs), need keep rules, as with ProGuard. The report lists the places it found.
 - Obfuscation changes what `Class.getName()` and `getSimpleName()` return. Ristretto warns where your code reads class names; use `-keepnames` where the names matter.
 

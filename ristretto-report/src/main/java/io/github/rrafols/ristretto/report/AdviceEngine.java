@@ -425,8 +425,9 @@ final class AdviceEngine {
           "Line numbers and source file names (" + Fmt.bytes(debug) + ") were kept so stack traces"
               + " stay readable.",
           "They are not needed to run the program.",
-          "Use --level size to strip them. Keep the mapping file to translate obfuscated stack"
-              + " traces back with any ProGuard-compatible retrace tool.",
+          "Use --level size to strip them. Keep the mapping file to translate stack traces back"
+              + " (obfuscated names and inlined frames) with \"ristretto retrace\" or any"
+              + " ProGuard-compatible retrace tool.",
           List.of());
     }
   }

@@ -48,8 +48,11 @@ final class ChangeCatalog {
             + " caller. Methods used only through inlining disappear. Callers grow, and HotSpot's"
             + " JIT inlines a callee only below its own limits (35 bytes of bytecode, 325 bytes"
             + " for hot call sites), so smaller methods also help the JIT.",
-        "Stack traces no longer show the inlined frame: an exception thrown inside inlined code"
-            + " is reported at the caller's line."),
+        "Inlined code gets new line numbers in the caller, above the caller's own lines, so a"
+            + " stack trace shows one frame where there were several. The mapping file records"
+            + " which frames each of those lines stands for: the \"ristretto retrace\" command (or any"
+            + " ProGuard/R8 retrace tool) restores the original trace. With --level size line"
+            + " numbers are removed and inlined code is reported at the caller."),
     SIMPLIFIED(
         "simplified",
         "Code simplified",

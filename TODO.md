@@ -119,7 +119,9 @@ First version done: `--jit-asm N` prints the N busiest methods in each version (
 - [x] Reduce stack map growth after inlining. ASM computes frames without liveness, so an inlined body's locals stayed in every later frame: in kitchen-sink, `Main.main` went from 341 B to 1.1 KB of stack maps. `FrameTrimmer` now declares dead locals `TOP` in recomputed frames (517 B; all kept methods 1.2 KB → 558 B). Sharing locals between inlined bodies was tried: fewer locals, but the peephole pass then keeps more stores and the code grows.
 - [ ] Peephole: track single-use locals per definition (liveness) rather than per slot, so locals can be shared between inlined bodies.
 - [ ] Class merging; removing unused arguments; propagating constants through fields.
-- [ ] Line-number mapping for inlined code (as R8 does), so retraced stack traces stay exact.
+- [x] Line-number mapping for inlined code (as R8 does): inlined bodies get new line numbers, the mapping writes their inline frames, and `ristretto retrace` restores the original trace (`RetraceIT`). Costs about 1% at `--level balanced` (kitchen-sink: +160 B).
+- [ ] Inline frames for `inline-trivial` too (a getter replaced by `getfield` still reports a null receiver at the caller's line).
+- [ ] Write each class's source file name in the mapping (R8's `sourceFile` metadata), so retrace does not guess it from the class name.
 - [x] Maven plugin (`ristretto-maven-plugin`, goal `optimize`).
 - [ ] Gradle plugin on top of `ristretto-core`.
 - [ ] Multi-release jars and `module-info` handling beyond copying.

@@ -158,7 +158,10 @@ public final class InlineMethodsPass implements Pass {
           // Fresh locals for every body. Sharing them between bodies would mean fewer locals, but
           // the peephole pass then cannot tell single-use locals apart and the code grows; the
           // frames do not care (FrameTrimmer marks dead locals TOP).
-          inline(m, call, target, spill, m.maxLocals);
+          Lines lines = ctx.attributes().keeps("LineNumberTable")
+              ? Lines.of(ctx.inlineFrames(), caller.originalId(m), calleeId, m, call, target.method())
+              : null;
+          inline(m, call, target, spill, m.maxLocals, lines);
           caller.markCodeModified();
           changed = true;
           Stats s = stats.computeIfAbsent(calleeId, k -> new Stats());
@@ -621,8 +624,72 @@ public final class InlineMethodsPass implements Pass {
 
   // ------------------------------------------------------------ transformation
 
+  /**
+   * New line numbers for an inlined body: each callee line gets a fresh number above every line
+   * already in the caller, recorded in {@link InlineFrames} with the call site's line as the outer
+   * frame. {@code null} (lines dropped, the body shows the call site's line) when the callee has no
+   * lines, the call site has none, or the numbers would not fit.
+   */
+  static final class Lines {
+    private final InlineFrames frames;
+    private final String callerId;
+    private final String calleeId;
+    private final int callSiteLine;
+    private final Map<Integer, Integer> renumbered = new HashMap<>();
+    private int next;
+
+    private Lines(InlineFrames frames, String callerId, String calleeId, int callSiteLine, int next) {
+      this.frames = frames;
+      this.callerId = callerId;
+      this.calleeId = calleeId;
+      this.callSiteLine = callSiteLine;
+      this.next = next;
+    }
+
+    static Lines of(InlineFrames frames, String callerId, String calleeId, MethodNode m,
+        MethodInsnNode call, MethodNode callee) {
+      int callSite = -1;
+      for (AbstractInsnNode p = call.getPrevious(); p != null; p = p.getPrevious()) {
+        if (p instanceof LineNumberNode ln) {
+          callSite = ln.line;
+          break;
+        }
+      }
+      java.util.Set<Integer> calleeLines = new java.util.HashSet<>();
+      for (AbstractInsnNode i : callee.instructions) {
+        if (i instanceof LineNumberNode ln) {
+          calleeLines.add(ln.line);
+        }
+      }
+      if (callSite < 0 || calleeLines.isEmpty()) {
+        return null;
+      }
+      int max = 0;
+      for (AbstractInsnNode i : m.instructions) {
+        if (i instanceof LineNumberNode ln) {
+          max = Math.max(max, ln.line);
+        }
+      }
+      if (max + calleeLines.size() > 0xFFFF) {
+        return null;
+      }
+      return new Lines(frames, callerId, calleeId, callSite, max + 1);
+    }
+
+    /** The caller's line number for a line of the callee. */
+    int line(int calleeLine) {
+      return renumbered.computeIfAbsent(calleeLine, l -> {
+        List<InlineFrames.Frame> chain = new ArrayList<>(frames.frames(calleeId, l));
+        chain.addAll(frames.frames(callerId, callSiteLine));
+        int n = next++;
+        frames.put(callerId, n, chain);
+        return n;
+      });
+    }
+  }
+
   private static void inline(
-      MethodNode m, MethodInsnNode call, MethodRef target, List<Type> spill, int base) {
+      MethodNode m, MethodInsnNode call, MethodRef target, List<Type> spill, int base, Lines lines) {
     MethodNode callee = target.method();
     boolean isStatic = (callee.access & Opcodes.ACC_STATIC) != 0;
     InsnList out = new InsnList();
@@ -683,7 +750,15 @@ public final class InlineMethodsPass implements Pass {
     while (lastReal != null && lastReal.getOpcode() < 0) {
       lastReal = lastReal.getPrevious();
     }
+    boolean hasLines = false;
     for (AbstractInsnNode i : callee.instructions) {
+      if (i instanceof LineNumberNode ln && lines != null) {
+        LabelNode start = new LabelNode();
+        out.add(start);
+        out.add(new LineNumberNode(lines.line(ln.line), start));
+        hasLines = true;
+        continue;
+      }
       if (i instanceof LineNumberNode || i instanceof FrameNode
           || (i instanceof LabelNode l && !labels.containsKey(l))) {
         continue;
@@ -704,6 +779,10 @@ public final class InlineMethodsPass implements Pass {
       out.add(copy);
     }
     out.add(end);
+    if (hasLines) {
+      // Back to the call site's line for the rest of the caller.
+      out.add(new LineNumberNode(lines.callSiteLine, end));
+    }
     if (!spill.isEmpty()) {
       Type result = Type.getReturnType(callee.desc);
       int resultSlot = next;

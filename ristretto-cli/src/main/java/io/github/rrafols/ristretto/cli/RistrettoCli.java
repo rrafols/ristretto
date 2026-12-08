@@ -24,6 +24,7 @@ import picocli.CommandLine.Spec;
     name = "ristretto",
     mixinStandardHelpOptions = true,
     versionProvider = RistrettoCli.VersionProvider.class,
+    subcommands = RetraceCommand.class,
     sortOptions = false,
     description = {
       "Shrinks, optimizes and obfuscates Java bytecode, and explains everything it did in an HTML"
@@ -36,7 +37,8 @@ import picocli.CommandLine.Spec;
       "  ristretto --in app.jar --out app-min.jar --report report/",
       "  ristretto --in app.jar --lib dep.jar --config rules.pro --out out.jar --mapping map.txt",
       "  ristretto --in lib.jar --out lib-min.jar --keep 'public class * { public protected *; }'",
-      "  ristretto --in app.jar --out app-min.jar --report report/ --jit --jit-args \"400\""
+      "  ristretto --in app.jar --out app-min.jar --report report/ --jit --jit-args \"400\"",
+      "  ristretto retrace map.txt crash.txt"
     })
 public final class RistrettoCli implements Callable<Integer> {
 
