@@ -39,6 +39,7 @@ import org.objectweb.asm.tree.MethodInsnNode;
 import org.objectweb.asm.tree.MethodNode;
 import org.objectweb.asm.tree.MultiANewArrayInsnNode;
 import org.objectweb.asm.tree.TableSwitchInsnNode;
+import org.objectweb.asm.tree.TryCatchBlockNode;
 import org.objectweb.asm.tree.TypeInsnNode;
 import org.objectweb.asm.tree.VarInsnNode;
 import org.objectweb.asm.tree.analysis.Analyzer;
@@ -57,7 +58,9 @@ import org.objectweb.asm.tree.analysis.SourceValue;
  * member the body uses is accessible from the caller, class initialization order cannot change and
  * the result stays below the size the JIT compiles comfortably.
  *
- * <p>Callees with exception handlers, monitors or a non-empty stack at a return are not inlined.
+ * <p>Callees with monitors or a non-empty stack at a return are not inlined. Callees with exception
+ * handlers are: their exception table entries go before the caller's, and the values of an
+ * enclosing expression are moved to locals first (a handler starts with an empty stack).
  * Line numbers of the inlined code are dropped (stack traces point at the call site).
  */
 public final class InlineMethodsPass implements Pass {
@@ -181,9 +184,16 @@ public final class InlineMethodsPass implements Pass {
                 + w.field().field().name + ", made accessible to the caller (see Access widened).");
           }
           if (!spill.isEmpty()) {
-            s.evidence.add("It contains a loop and was inlined into an expression: the "
-                + spill.size() + " value" + (spill.size() == 1 ? "" : "s") + " waiting on the operand"
-                + " stack were moved to locals, so the JIT can still compile the loop on its own.");
+            s.evidence.add("It was inlined into the middle of an expression: the " + spill.size()
+                + " value" + (spill.size() == 1 ? "" : "s") + " waiting on the operand stack were"
+                + " moved to locals, " + (target.method().tryCatchBlocks.isEmpty()
+                    ? "so the JIT can still compile its loop on its own."
+                    : "because its exception handlers start with an empty stack."));
+          }
+          if (!target.method().tryCatchBlocks.isEmpty()) {
+            s.evidence.add("Its " + target.method().tryCatchBlocks.size() + " exception handler"
+                + (target.method().tryCatchBlocks.size() == 1 ? "" : "s") + " now come first in the"
+                + " caller's exception table, so they still catch before any handler of the caller.");
           }
           inlinedHere.merge(JavaNames.pretty(calleeId), 1, Integer::sum);
         }
@@ -295,8 +305,11 @@ public final class InlineMethodsPass implements Pass {
     ClassPool pool = ctx.pool();
     MethodNode callee = target.method();
     ClassInfo owner = target.owner();
-    if (!callee.tryCatchBlocks.isEmpty()) {
-      return "inline.has-handlers|It has try/catch blocks; Ristretto does not inline those yet.";
+    for (TryCatchBlockNode tc : callee.tryCatchBlocks) {
+      String problem = tc.type == null ? null : typeProblem(pool, caller, Type.getObjectType(tc.type));
+      if (problem != null) {
+        return "inline.inaccessible|" + problem;
+      }
     }
     if ((caller.node().version & 0xFFFF) < (owner.node().version & 0xFFFF)) {
       return "inline.version|The caller's class file version is older than the callee's.";
@@ -354,11 +367,19 @@ public final class InlineMethodsPass implements Pass {
           + " (on-stack replacement), together with the caller's colder code, which tends to"
           + " bring deoptimizations and slower code. Only --level size inlines such methods.";
     }
-    if (hasLoop(callee)) {
-      // HotSpot cannot compile a loop on the stack (OSR) while values wait on the operand stack.
-      // When the call is part of a larger expression, those values are moved to locals around
-      // the inlined body; values that cannot live in a local (objects not yet constructed) block.
+    boolean handlers = !callee.tryCatchBlocks.isEmpty();
+    if (handlers || hasLoop(callee)) {
+      // HotSpot cannot compile a loop on the stack (OSR) while values wait on the operand stack,
+      // and an exception handler starts with an empty stack, losing them. When the call is part
+      // of a larger expression, those values are moved to locals around the inlined body; values
+      // that cannot live in a local (objects not yet constructed) block.
       List<Type> below = valuesBelowArguments(caller, m, call);
+      if (below == null && handlers) {
+        return "inline.has-handlers|It has try/catch blocks, and the call is part of an expression"
+            + " that is still constructing an object (or could not be analyzed). An exception"
+            + " handler starts with an empty operand stack, so the values of that expression would"
+            + " be lost, and an object whose constructor has not run cannot be moved to a local.";
+      }
       if (below == null) {
         return "inline.loop-in-expression|It contains a loop, and the call is part of a larger"
             + " expression that is still constructing an object (or could not be analyzed), so"
@@ -641,6 +662,11 @@ public final class InlineMethodsPass implements Pass {
     // Copy the body with locals shifted, returns turned into jumps to the end.
     // Only labels something jumps to are copied; the others carried debug info we drop.
     Map<LabelNode, LabelNode> labels = new HashMap<>();
+    for (TryCatchBlockNode tc : callee.tryCatchBlocks) {
+      labels.putIfAbsent(tc.start, new LabelNode());
+      labels.putIfAbsent(tc.end, new LabelNode());
+      labels.putIfAbsent(tc.handler, new LabelNode());
+    }
     for (AbstractInsnNode i : callee.instructions) {
       if (i instanceof JumpInsnNode j) {
         labels.putIfAbsent(j.label, new LabelNode());
@@ -694,6 +720,14 @@ public final class InlineMethodsPass implements Pass {
     }
     m.instructions.insert(call, out);
     m.instructions.remove(call);
+    // The callee's handlers go first: they are nested inside any handler of the caller that
+    // covers the call, and the JVM picks the first matching entry.
+    List<TryCatchBlockNode> handlers = new ArrayList<>();
+    for (TryCatchBlockNode tc : callee.tryCatchBlocks) {
+      handlers.add(new TryCatchBlockNode(
+          labels.get(tc.start), labels.get(tc.end), labels.get(tc.handler), tc.type));
+    }
+    m.tryCatchBlocks.addAll(0, handlers);
     m.maxLocals = Math.max(m.maxLocals, Math.max(base + callee.maxLocals, next));
     m.maxStack = m.maxStack + callee.maxStack + 1;
   }

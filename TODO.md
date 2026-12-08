@@ -112,7 +112,7 @@ What B1 already found, and what changed in the inliner because of it:
 
 ## Optimizer backlog (from the README)
 
-- [ ] Inline methods that contain try/catch.
+- [x] Inline methods that contain try/catch: their exception table entries go first, and the values of an enclosing expression move to locals (a handler starts with an empty stack). Still refused inside `new X(...)` arguments.
 - [x] Reduce stack map growth after inlining. ASM computes frames without liveness, so an inlined body's locals stayed in every later frame: in kitchen-sink, `Main.main` went from 341 B to 1.1 KB of stack maps. `FrameTrimmer` now declares dead locals `TOP` in recomputed frames (517 B; all kept methods 1.2 KB → 558 B). Sharing locals between inlined bodies was tried: fewer locals, but the peephole pass then keeps more stores and the code grows.
 - [ ] Peephole: track single-use locals per definition (liveness) rather than per slot, so locals can be shared between inlined bodies.
 - [ ] Class merging; removing unused arguments; propagating constants through fields.

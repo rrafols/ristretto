@@ -39,8 +39,9 @@ final class ChangeCatalog {
         "A method call was replaced by a copy of the called method's body.",
         "Each call had exactly one possible target: a static, private or final method, or the"
             + " only implementation among the classes the program instantiates. The copied code"
-            + " is legal in the caller (every member it touches is accessible there, it has no"
-            + " exception handlers or monitors), class initialization happens in the same order,"
+            + " is legal in the caller (every member it touches is accessible there, it uses no"
+            + " monitors), its exception handlers come before the caller's so they still catch"
+            + " first, class initialization happens in the same order,"
             + " and a null receiver still throws NullPointerException at the same point.",
         "One method invocation fewer every time that code runs: no frame to set up, no argument"
             + " passing. This matters most in the interpreter and before the JIT compiles the"

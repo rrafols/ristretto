@@ -226,7 +226,7 @@ The integration tests (`ristretto-it`) compile the example programs and a "stres
 ## Limitations
 
 - **JVM bytecode only.** It doesn't produce Android dex, and there is no Maven or Gradle plugin yet (use the CLI or the Java API).
-- Methods with `try`/`catch` are not inlined yet, and there is no class merging or argument removal yet.
+- There is no class merging or argument removal yet.
 - Inlined code has no line numbers of its own: a stack trace points at the call site.
 - Reflection with computed names, and frameworks that rely on it (DI containers, JSON mappers, ORMs), need keep rules, as with ProGuard. The report lists the places it found.
 - Obfuscation changes what `Class.getName()` and `getSimpleName()` return. Ristretto warns where your code reads class names; use `-keepnames` where the names matter.

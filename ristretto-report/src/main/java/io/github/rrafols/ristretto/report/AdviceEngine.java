@@ -340,10 +340,14 @@ final class AdviceEngine {
                 + " uses it, or making the helper static and package-private, helps.",
             ids(list));
         case "inline.has-handlers" -> add("info", "Inlining",
-            list.size() + " small method(s) not inlined because they contain try/catch",
-            "Methods with exception handlers are not inlined yet.",
+            list.size() + " method(s) with try/catch not inlined into a constructor call",
+            "These methods have exception handlers and are called while an object is being"
+                + " constructed, e.g. new Result(parse(s)). A handler starts with an empty operand"
+                + " stack, so Ristretto moves the waiting values to locals first; an object whose"
+                + " constructor has not run cannot be moved, so these calls stay.",
             "Each call keeps its invocation cost.",
-            "Nothing to do in most cases; the JIT inlines hot methods at runtime regardless.",
+            "Compute the argument into a local variable first if you want them inlined; the JIT"
+                + " inlines hot methods at runtime regardless.",
             ids(list));
         case "inline.caller-too-large" -> add("medium", "Inlining",
             list.size() + " inlining(s) skipped to keep callers compilable",

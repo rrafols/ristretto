@@ -121,6 +121,73 @@ class InlineMethodsPassTest {
   }
 
   @Test
+  void methodsWithTryCatchAreInlined() throws Throwable {
+    Fixture f = Fixture.of(KEEP, "p/Main.java", """
+        package p;
+        public class Main {
+          private static int parse(String s) {
+            try { return Integer.parseInt(s); } catch (NumberFormatException e) { return -1; }
+          }
+          private static int guarded(int[] a, int i) {
+            try { return a[i]; } finally { a[0]++; }
+          }
+          private static int strict(String s) {
+            try { return Integer.parseInt(s); } catch (IllegalStateException e) { return -2; }
+          }
+          public static String run(String s, int i) {
+            int[] a = {10, 20};
+            long total = 1;
+            total += parse(s);
+            String out = total + ":" + guarded(a, i) + ":" + a[0];
+            try {
+              out += ":" + strict(s);
+            } catch (NumberFormatException e) {
+              out += ":caller caught";
+            }
+            return out;
+          }
+        }""");
+    Object[][] inputs = {{"41", 1}, {"x", 0}, {"7", 5}};
+    java.util.List<Object> before = new java.util.ArrayList<>();
+    for (Object[] in : inputs) {
+      before.add(outcome(f, in));
+    }
+    f.run(new InlineMethodsPass());
+    f.flush();
+    assertThat(f.method("p/Main", "run").instructions.toArray())
+        .noneMatch(i -> i instanceof org.objectweb.asm.tree.MethodInsnNode m && m.owner.equals("p/Main"));
+    assertThat(f.events(EventKind.BLOCKED, "inline.has-handlers")).isEmpty();
+    for (int k = 0; k < inputs.length; k++) {
+      assertThat(outcome(f, inputs[k])).as(java.util.Arrays.toString(inputs[k])).isEqualTo(before.get(k));
+    }
+  }
+
+  @Test
+  void tryCatchInsideAConstructorCallIsNotInlined() throws Throwable {
+    Fixture f = Fixture.of(KEEP, "p/Main.java", """
+        package p;
+        public class Main {
+          static final class Box { final int v; Box(int v) { this.v = v; } }
+          private static int parse(String s) {
+            try { return Integer.parseInt(s); } catch (NumberFormatException e) { return -1; }
+          }
+          public static int run(String s) { return new Box(parse(s)).v; }
+        }""");
+    f.run(new InlineMethodsPass());
+    f.flush();
+    assertThat(f.events(EventKind.BLOCKED, "inline.has-handlers")).hasSize(1);
+    assertThat(f.call("p.Main", "run", "x")).isEqualTo(-1);
+  }
+
+  private static Object outcome(Fixture f, Object[] in) {
+    try {
+      return f.call("p.Main", "run", in);
+    } catch (Throwable t) {
+      return t.getClass().getName();
+    }
+  }
+
+  @Test
   void speedKeepsSmallCallersUnderC2sInliningLimit() throws Throwable {
     // run: 30 statements of 10 bytes each, just under 325 bytes; work adds about 50.
     StringBuilder caller = new StringBuilder();
@@ -179,7 +246,7 @@ class InlineMethodsPassTest {
   }
 
   @Test
-  void methodsWithHandlersAreNotInlined() throws Throwable {
+  void methodsWithHandlersAreInlinedAndStillCatch() throws Throwable {
     Fixture f = Fixture.of(KEEP, "p/Main.java", """
         package p;
         public class Main {
@@ -188,9 +255,10 @@ class InlineMethodsPassTest {
         }""");
     f.run(new InlineMethodsPass());
     f.flush();
-    assertThat(f.opcodes("p/Main", "run")).contains(Opcodes.INVOKESTATIC);
-    assertThat(f.events(EventKind.BLOCKED, "inline.has-handlers")).hasSize(1);
+    assertThat(f.opcodes("p/Main", "run")).doesNotContain(Opcodes.INVOKESTATIC);
+    assertThat(f.method("p/Main", "run").tryCatchBlocks).hasSize(1);
     assertThat(f.call("p.Main", "run", 0)).isEqualTo(-1);
+    assertThat(f.call("p.Main", "run", 5)).isEqualTo(2);
   }
 
   @Test

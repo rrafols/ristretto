@@ -63,7 +63,7 @@ The templates are [jte](https://jte.gg) files in `ristretto-report/src/main/jte`
 
 ## Not done yet (good places to contribute)
 
-- Inlining methods with exception handlers; class merging; unused-argument removal; constant propagation across fields.
+- Class merging; unused-argument removal; constant propagation across fields.
 - Maven and Gradle plugins on top of `ristretto-core`.
 - Multi-release jars and `module-info` handling beyond copying.
 - Line-number mapping for inlined code (as R8 does), so retraced stack traces stay exact.
