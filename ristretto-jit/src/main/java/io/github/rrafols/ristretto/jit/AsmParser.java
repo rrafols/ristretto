@@ -115,7 +115,7 @@ final class AsmParser {
     return out;
   }
 
-  private static final class Builder {
+  static final class Builder {
     final String compiler;
     final int compileId;
     final int level;
@@ -190,6 +190,30 @@ final class AsmParser {
       entries.add(e);
     }
 
+    /**
+     * Bytecode indexes in the compiled method this line belongs to: the last frame of each scope
+     * run (runs go from the innermost inlined frame out to the compiled method).
+     */
+    static List<Integer> bcis(List<String> notes) {
+      List<Integer> out = new ArrayList<>();
+      int last = -1;
+      for (String n : notes) {
+        Matcher s = SCOPE.matcher(n);
+        if (s.find()) {
+          last = Integer.parseInt(s.group(3));
+        } else if (last >= 0) {
+          if (!out.contains(last)) {
+            out.add(last);
+          }
+          last = -1;
+        }
+      }
+      if (last >= 0 && !out.contains(last)) {
+        out.add(last);
+      }
+      return List.copyOf(out);
+    }
+
     /** Reads HotSpot's notes of one line: calls, traps, polls, checks and inlining scopes. */
     private Line analyze(Entry e) {
       String kind = "";
@@ -242,7 +266,7 @@ final class AsmParser {
       for (int i = 0; i < chain.size() - 1; i++) {
         inlined.add(chain.get(i));
       }
-      return new Line(e.address, e.code, List.copyOf(e.notes), kind);
+      return new Line(e.address, e.code, List.copyOf(e.notes), kind, bcis(e.notes));
     }
 
     Parsed build() {

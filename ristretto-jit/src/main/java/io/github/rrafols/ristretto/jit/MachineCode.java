@@ -21,7 +21,22 @@ public record MachineCode(String disassembler, List<Method> methods, String note
    * @param optimized the last compilation in the optimized program, or {@code null}
    * @param note e.g. "inlined by Ristretto: no machine code of its own"
    */
-  public record Method(String method, Compiled original, Compiled optimized, String note) {}
+  public record Method(String method, Compiled original, Compiled optimized, String note,
+      List<Insn> bytecodeOriginal, List<Insn> bytecodeOptimized) {
+
+    public Method(String method, Compiled original, Compiled optimized, String note) {
+      this(method, original, optimized, note, List.of(), List.of());
+    }
+  }
+
+  /**
+   * One bytecode instruction of the method as the JVM ran it.
+   *
+   * @param bci its index in the method's bytecode
+   * @param line source line, or -1
+   * @param text instruction and operands, jump targets as bytecode indexes
+   */
+  public record Insn(int bci, int line, String text) {}
 
   /**
    * One compiled version of a method.
@@ -64,6 +79,8 @@ public record MachineCode(String disassembler, List<Method> methods, String note
    *
    * @param notes HotSpot's annotations for this address: relocations, scopes, oop maps
    * @param kind {@code call}, {@code trap}, {@code poll}, {@code check} or empty
+   * @param bcis bytecode indexes in the compiled method this line comes from (code inlined by the
+   *     JIT counts as its call site's); empty where HotSpot recorded none
    */
-  public record Line(String address, String code, List<String> notes, String kind) {}
+  public record Line(String address, String code, List<String> notes, String kind, List<Integer> bcis) {}
 }

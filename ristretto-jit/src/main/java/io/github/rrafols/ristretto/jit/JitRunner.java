@@ -156,7 +156,9 @@ public final class JitRunner {
       String note = m.optimized() == null ? (m.note().isEmpty() ? "not in the optimized program" : m.note() + ": no machine code of its own")
           : a == null && b == null ? "not compiled in the printing runs (compilation depends on timing)"
           : "";
-      methods.add(new MachineCode.Method(id, a, b, note));
+      methods.add(new MachineCode.Method(id, a, b, note,
+          a == null ? List.of() : BytecodeListing.of(original.classpath(), original.names().observedMethod(id)),
+          b == null ? List.of() : BytecodeListing.of(optimized.classpath(), optimized.names().observedMethod(id))));
     }
     boolean hsdis = AsmParser.usedHsdis(textBefore);
     return new MachineCode(hsdis ? "hsdis" : "none: raw instruction bytes (install hsdis for mnemonics)",

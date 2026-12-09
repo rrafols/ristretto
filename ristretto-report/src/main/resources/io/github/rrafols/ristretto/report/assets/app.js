@@ -179,4 +179,26 @@
   }
   window.addEventListener("hashchange", openTarget);
   openTarget();
+
+  // ---- Bytecode next to machine code: click either side to highlight the other.
+  Array.prototype.forEach.call(document.querySelectorAll(".xref"), function (box) {
+    box.addEventListener("click", function (e) {
+      var bc = e.target.closest("[data-bci]");
+      var mc = bc ? null : e.target.closest("[data-bcis]");
+      var bcis = bc ? [bc.getAttribute("data-bci")]
+          : mc ? mc.getAttribute("data-bcis").split(" ").filter(Boolean) : [];
+      if (!bcis.length) { return; }
+      Array.prototype.forEach.call(box.querySelectorAll(".hl"), function (x) { x.classList.remove("hl"); });
+      Array.prototype.forEach.call(box.querySelectorAll("[data-bci],[data-bcis]"), function (x) {
+        var own = x.hasAttribute("data-bci") ? [x.getAttribute("data-bci")]
+            : x.getAttribute("data-bcis").split(" ");
+        for (var k = 0; k < bcis.length; k++) {
+          if (own.indexOf(bcis[k]) >= 0) { x.classList.add("hl"); return; }
+        }
+      });
+      var other = box.querySelector(bc ? ".xref-mc pre" : ".xref-bc pre");
+      var first = other && other.querySelector(".hl");
+      if (first) { other.scrollTop = Math.max(0, first.offsetTop - 60); }
+    });
+  });
 })();

@@ -92,7 +92,8 @@ First version done: `--jit-asm N` prints the N busiest methods in each version (
 - [x] PrintAssembly parser: compiled methods, entry points, notes per address, inline-scope chains (bci and line), calls, traps, polls. Tolerant: unknown lines are skipped.
 - [ ] Test fixtures with captured output on x86_64, and with hsdis (aarch64 JDK 21 and JDK 27 fixtures without hsdis so far; a report with JDK 21 and 27 side by side was checked by hand).
 - [x] Translate names from the optimized jar back through the mapping (ambiguous renamed overloads are named by all their candidates).
-- [ ] Method page with three synchronized columns, **Java → bytecode → machine code**: clicking a bytecode instruction highlights its machine instructions and the reverse. Toggles for original/optimized, architecture and compiler.
+- [x] Method page with **bytecode → machine code** side by side (`code/*.html`, linked from each machine-code method): clicking a bytecode instruction highlights the machine code that points back at it and the reverse, through the bytecode indexes in HotSpot's debug information (exact, but only at calls, traps, polls and implicit checks). Bytecode is grouped by source line; lines of code Ristretto inlined show the original frames.
+- [ ] The Java column: needs the sources (e.g. a `--sources` option) or a decompiler. Toggles for architecture and compiler once a report has several.
 - [ ] Legend and highlighting: calls, implicit null checks, bounds checks, safepoint polls, allocation fast paths, GC barriers, vectorized (SIMD) loops, deoptimization traps.
 
 ### B3. More runtimes and architectures

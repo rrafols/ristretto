@@ -347,3 +347,14 @@ pre.asm .asm-addr { color: var(--muted); }
 .asm-poll, .asm-key.asm-poll { background: color-mix(in srgb, var(--viz-total, #aaa39b) 22%, transparent); }
 .asm-check, .asm-key.asm-check { background: color-mix(in srgb, #e0a040 18%, transparent); }
 .asm-key { padding: 0 .35rem; border-radius: 3px; margin-right: .3rem; }
+
+/* Bytecode next to machine code */
+.xref-cols { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 1rem; }
+@media (max-width: 900px) { .xref-cols { grid-template-columns: 1fr; } }
+.xref-col h3 { margin: 0 0 .4rem; }
+.xref pre.code { position: relative; max-height: 75vh; overflow: auto; }
+pre.bc .bc-src { display: block; padding: .5rem .8rem .1rem; color: var(--muted); font-style: italic; white-space: pre-wrap; }
+pre.bc .bc-bci { display: inline-block; min-width: 3.2em; color: var(--muted); }
+pre.bc .bc-line.linked, .xref pre.asm .line[data-bcis]:not([data-bcis=""]) { cursor: pointer; }
+pre.bc .bc-line.linked .bc-bci { color: var(--text); font-weight: 600; }
+.xref .line.hl { outline: 2px solid var(--accent, #e07a2e); outline-offset: -2px; background: color-mix(in srgb, var(--accent, #e07a2e) 16%, transparent); }

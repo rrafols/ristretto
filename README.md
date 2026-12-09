@@ -229,6 +229,8 @@ Ristretto runs the original and the optimized program with the same arguments: t
 
 With `--jit-asm N` (3 by default) Ristretto also runs each version once more with `-XX:CompileCommand=print` for the N busiest methods. The page then compares their machine code: size, Java calls left, methods the JIT inlined, uncommon traps, safepoint polls, implicit checks and runtime calls, with both listings. These come from HotSpot's own annotations, so they are exact without a disassembler; with [hsdis](https://github.com/openjdk/jdk/tree/master/src/utils/hsdis) installed in the JDK the listings show instructions instead of raw bytes. The numbers hold for the environment shown next to them (JVM, CPU, GC, flags).
 
+Each of those methods also gets a page with its bytecode next to its machine code, original and optimized. Clicking a bytecode instruction highlights the machine code that comes from it, and the reverse. The links are the bytecode indexes HotSpot keeps in the machine code's debug information, so they are exact, but HotSpot records them only where it needs them: calls, uncommon traps, safepoint polls and implicit checks. Code the JIT inlined points at its call site, and lines of code Ristretto inlined are shown as the original methods and lines.
+
 A short program never gets hot enough for the JIT to compile its own methods; the page then says so. To see the machine code anyway, force compilation of every method on its first call, straight with C2, and print more methods:
 
 ```

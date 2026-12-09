@@ -102,6 +102,7 @@
     @for(var m : r.machineCode().methods())
       <article class="asm-method" id="${m.anchor()}">
         <h4>@template.link(link = m.method())</h4>
+        @if(!m.codeHref().isEmpty())<p><a href="${m.codeHref()}">Bytecode next to machine code →</a></p>@endif
         @if(!m.note().isEmpty())<p class="muted">${m.note()}</p>@endif
         @if(!m.rows().isEmpty())
         <table class="data compact">

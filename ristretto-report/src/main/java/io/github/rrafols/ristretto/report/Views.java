@@ -176,12 +176,39 @@ public final class Views {
       String anchor, Link method, String note, String labelBefore, String labelAfter,
       List<ComparisonRow> rows, List<String> callsBefore, List<String> callsAfter,
       List<String> inlinedBefore, List<String> inlinedAfter,
-      List<AsmLineView> listingBefore, List<AsmLineView> listingAfter) {}
+      List<AsmLineView> listingBefore, List<AsmLineView> listingAfter, String codeHref) {}
 
   /** A listing line: address, instruction(s), HotSpot's notes, and a highlight class. */
-  public record AsmLineView(String address, String code, List<String> notes, String css) {}
+  public record AsmLineView(String address, String code, List<String> notes, String css, String bcis) {}
 
-  public record RuntimePage(boolean enabled, String workload, List<RuntimeSection> runtimes) {}
+  /**
+   * A method's bytecode next to its machine code, linked through the bytecode indexes HotSpot
+   * records in the machine code's debug information.
+   *
+   * @param file path under the report folder, e.g. {@code code/runtime-1-asm-1a2b.html}
+   */
+  public record CodePage(String file, String title, Link method, String runtime, String disassembler,
+      String runtimeHref, List<CodeSide> sides) {}
+
+  /**
+   * One version of the method.
+   *
+   * @param coverage e.g. "12 of 34 bytecode instructions have machine code that points back at them"
+   */
+  public record CodeSide(String id, String label, String compiled, List<BcLineView> bytecode,
+      List<AsmLineView> machine, String coverage) {}
+
+  /**
+   * A bytecode instruction.
+   *
+   * @param source the source line header shown before it when the line changes, or empty
+   * @param marks kinds of machine code that point back at it: call, trap, poll, check
+   * @param points how many machine-code lines point back at it
+   */
+  public record BcLineView(int bci, String source, String text, List<String> marks, int points) {}
+
+  public record RuntimePage(boolean enabled, String workload, List<RuntimeSection> runtimes,
+      List<CodePage> codePages) {}
 
   /** Runtime summary on the overview: one line per runtime. */
   public record RuntimeLine(String label, String verdict, String css, String detail, int findings) {}

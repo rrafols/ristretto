@@ -63,6 +63,23 @@ class AsmParserTest {
     assertThat(c.inlined()).contains("StringLatin1.charAt", "String.charAt", "String.checkIndex")
         .doesNotContain("Text.vowels");
     assertThat(c.lines()).anyMatch(l -> l.kind().equals("trap"));
+    // Bytecode indexes in vowels itself: code inlined from String.charAt counts as its call site (14).
+    assertThat(c.lines().stream().flatMap(l -> l.bcis().stream()).distinct())
+        .contains(4, 14, 29)
+        .allMatch(b -> b < 34);
+  }
+
+  @Test
+  void bytecodeIndexesAreTheCompiledMethodsOwn() {
+    assertThat(AsmParser.Builder.bcis(List.of(
+        ";*invokestatic checkIndex {reexecute=0 rethrow=0 return_oop=0}",
+        "; - java.lang.String::checkIndex@5 (line 5279)",
+        "; - java.lang.String::charAt@12 (line 1843)",
+        "; - com.example.hot.Text::vowels@14 (line 17)",
+        "; ImmutableOopMap {rfp=Oop }",
+        ";*iload_2 {reexecute=0 rethrow=0 return_oop=0}",
+        "; - (reexecute) com.example.hot.Text::vowels@29 (line 16)")))
+        .containsExactly(14, 29);
   }
 
   /** hsdis output: comments follow the instruction they describe. */

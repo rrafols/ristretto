@@ -11,6 +11,9 @@ import io.github.rrafols.ristretto.jit.JitReport.MethodTier;
 import io.github.rrafols.ristretto.jit.JitReport.RuntimeComparison;
 import io.github.rrafols.ristretto.jit.JitReport.SideSummary;
 import io.github.rrafols.ristretto.journal.Ids;
+import io.github.rrafols.ristretto.journal.JavaNames;
+import io.github.rrafols.ristretto.mangle.Mapping;
+import io.github.rrafols.ristretto.opt.InlineFrames;
 import io.github.rrafols.ristretto.report.Views.ComparisonRow;
 import io.github.rrafols.ristretto.report.Views.FindingView;
 import io.github.rrafols.ristretto.report.Views.InlineVerdictView;
@@ -23,6 +26,7 @@ import io.github.rrafols.ristretto.report.Views.RuntimePage;
 import io.github.rrafols.ristretto.report.Views.RuntimeSection;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -40,17 +44,18 @@ final class RuntimeBuilder {
 
   RuntimePage page() {
     if (jit == null) {
-      return new RuntimePage(false, "", List.of());
+      return new RuntimePage(false, "", List.of(), List.of());
     }
     String workload = jit.mainClass()
         + (jit.workload().args().isEmpty() ? "" : " " + String.join(" ", jit.workload().args()))
         + (jit.workload().jvmArgs().isEmpty() ? "" : " (JVM options: " + String.join(" ", jit.workload().jvmArgs()) + ")");
     List<RuntimeSection> sections = new ArrayList<>();
+    List<Views.CodePage> codePages = new ArrayList<>();
     int n = 0;
     for (RuntimeComparison rc : jit.runtimes()) {
-      sections.add(section(rc, ++n));
+      sections.add(section(rc, ++n, codePages));
     }
-    return new RuntimePage(true, workload, sections);
+    return new RuntimePage(true, workload, sections, codePages);
   }
 
   /** One line per runtime for the overview. */
@@ -88,7 +93,7 @@ final class RuntimeBuilder {
 
   // ------------------------------------------------------------------- section
 
-  private RuntimeSection section(RuntimeComparison rc, int n) {
+  private RuntimeSection section(RuntimeComparison rc, int n, List<Views.CodePage> codePages) {
     String id = "runtime-" + n;
     if (rc.problem() != null) {
       return new RuntimeSection(id, rc.runtime().label(), rc.problem(), "Incomplete", "warning", "",
@@ -146,12 +151,12 @@ final class RuntimeBuilder {
     recordings.add(recording("optimized.jfr", a.recording(), n));
     return new RuntimeSection(id, rc.runtime().label(), null, verdict(rc), verdictCss(rc),
         timingText(rc), environment(rc), rows, findings, inlining, inliningCounts, methods, recordings,
-        timingChart(rc), timelineChart(rc), machineCode(rc));
+        timingChart(rc), timelineChart(rc), machineCode(rc, id, codePages));
   }
 
   // ---------------------------------------------------------------- machine code
 
-  private Views.MachineCodeView machineCode(RuntimeComparison rc) {
+  private Views.MachineCodeView machineCode(RuntimeComparison rc, String sectionId, List<Views.CodePage> codePages) {
     MachineCode mc = rc.machineCode();
     if (mc == null) {
       return null;
@@ -171,14 +176,91 @@ final class RuntimeBuilder {
         rows.add(asmRow("Implicit checks", "null and range checks done by a hardware fault", b, a, c -> c.implicitChecks(), false));
         rows.add(asmRow("Runtime calls", "into the VM: allocation, exceptions, counters", b, a, c -> c.runtimeCalls().size(), false));
       }
-      methods.add(new Views.AsmMethodView("asm-" + Integer.toHexString(m.method().hashCode()),
+      String anchor = "asm-" + Integer.toHexString(m.method().hashCode());
+      Views.CodePage page = codePage(rc, sectionId, anchor, m, mc.disassembler());
+      if (page != null) {
+        codePages.add(page);
+      }
+      methods.add(new Views.AsmMethodView(anchor,
           ctx.link(m.method(), ""), m.note(),
           b == null ? "—" : b.label(), a == null ? "—" : a.label(), rows,
           b == null ? List.of() : b.javaCalls(), a == null ? List.of() : a.javaCalls(),
           b == null ? List.of() : b.inlined(), a == null ? List.of() : a.inlined(),
-          listing(b), listing(a)));
+          listing(b), listing(a), page == null ? "" : page.file()));
     }
     return new Views.MachineCodeView(mc.disassembler(), mc.note(), methods);
+  }
+
+  /** The method's bytecode next to its machine code, or {@code null} without either. */
+  private Views.CodePage codePage(RuntimeComparison rc, String sectionId, String anchor,
+      MachineCode.Method m, String disassembler) {
+    List<Views.CodeSide> sides = new ArrayList<>();
+    if (m.original() != null && !m.bytecodeOriginal().isEmpty()) {
+      sides.add(codeSide("original", "Original", m.original(), m.bytecodeOriginal(), m.method(), false));
+    }
+    if (m.optimized() != null && !m.bytecodeOptimized().isEmpty()) {
+      sides.add(codeSide("optimized", "Optimized", m.optimized(), m.bytecodeOptimized(), m.method(), true));
+    }
+    if (sides.isEmpty()) {
+      return null;
+    }
+    return new Views.CodePage("code/" + sectionId + "-" + anchor + ".html", JavaNames.pretty(m.method()),
+        ctx.link(m.method(), "../"), rc.runtime().label(), disassembler,
+        "../runtime.html#" + anchor, sides);
+  }
+
+  private Views.CodeSide codeSide(String id, String label, MachineCode.Compiled c,
+      List<MachineCode.Insn> bytecode, String methodId, boolean optimized) {
+    Map<Integer, java.util.Set<String>> marks = new HashMap<>();
+    Map<Integer, Integer> points = new HashMap<>();
+    for (MachineCode.Line l : c.lines()) {
+      for (int bci : l.bcis()) {
+        points.merge(bci, 1, Integer::sum);
+        if (!l.kind().isEmpty()) {
+          marks.computeIfAbsent(bci, k -> new java.util.TreeSet<>()).add(l.kind());
+        }
+      }
+    }
+    Mapping.MethodLines lines = optimized && ctx.in.mapping() != null ? ctx.in.mapping().lines().get(methodId) : null;
+    List<Views.BcLineView> bc = new ArrayList<>(bytecode.size());
+    int lastLine = Integer.MIN_VALUE;
+    int linked = 0;
+    for (MachineCode.Insn i : bytecode) {
+      String source = "";
+      if (i.line() != lastLine) {
+        lastLine = i.line();
+        source = sourceLine(i.line(), lines);
+      }
+      int p = points.getOrDefault(i.bci(), 0);
+      if (p > 0) {
+        linked++;
+      }
+      bc.add(new Views.BcLineView(i.bci(), source, i.text(),
+          List.copyOf(marks.getOrDefault(i.bci(), java.util.Set.of())), p));
+    }
+    String coverage = linked + " of " + bytecode.size() + " bytecode instructions have machine code"
+        + " pointing back at them. HotSpot records the bytecode position where it needs it at"
+        + " runtime: calls, uncommon traps, safepoint polls and implicit checks; code the JIT"
+        + " inlined points at its call site.";
+    return new Views.CodeSide(id, label, c.label(), bc, listing(c), coverage);
+  }
+
+  /** "line 17", or for a line of code Ristretto inlined, the original frames it stands for. */
+  private static String sourceLine(int line, Mapping.MethodLines lines) {
+    if (line < 0) {
+      return "no line numbers in this version";
+    }
+    List<InlineFrames.Frame> frames = lines == null ? null : lines.inlined().get(line);
+    if (frames == null || frames.isEmpty()) {
+      return "line " + line;
+    }
+    List<String> parts = new ArrayList<>();
+    for (InlineFrames.Frame f : frames) {
+      String owner = Ids.owner(f.methodId());
+      parts.add(owner.substring(owner.lastIndexOf('/') + 1).replace('$', '.') + "."
+          + Ids.memberName(f.methodId()) + " line " + f.line());
+    }
+    return "line " + line + ": inlined by Ristretto, " + String.join(" ← ", parts);
   }
 
   private static ComparisonRow asmRow(String metric, String hint, MachineCode.Compiled b,
@@ -205,7 +287,8 @@ final class RuntimeBuilder {
           .map(n -> n.startsWith(";") ? n.substring(1).strip() : n)
           .filter(n -> !n.startsWith("{other}") && !n.startsWith("{no_reloc}") && !n.startsWith("ImmutableOopMap"))
           .toList();
-      out.add(new Views.AsmLineView(l.address(), l.code(), notes, l.kind().isEmpty() ? "" : "asm-" + l.kind()));
+      out.add(new Views.AsmLineView(l.address(), l.code(), notes, l.kind().isEmpty() ? "" : "asm-" + l.kind(),
+          l.bcis().stream().map(String::valueOf).collect(java.util.stream.Collectors.joining(" "))));
     }
     return out;
   }

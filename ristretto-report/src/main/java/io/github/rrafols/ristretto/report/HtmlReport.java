@@ -43,7 +43,14 @@ public final class HtmlReport {
     render(engine, "changes.jte", builder.changes(), dir.resolve("changes.html"));
     render(engine, "advice.jte", builder.advice(advice), dir.resolve("advice.html"));
     render(engine, "critical.jte", builder.critical(), dir.resolve("critical.html"));
-    render(engine, "runtime.jte", builder.runtime(), dir.resolve("runtime.html"));
+    Views.RuntimePage runtime = builder.runtime();
+    render(engine, "runtime.jte", runtime, dir.resolve("runtime.html"));
+    if (!runtime.codePages().isEmpty()) {
+      Files.createDirectories(dir.resolve("code"));
+      for (Views.CodePage page : runtime.codePages()) {
+        render(engine, "code.jte", page, dir.resolve(page.file()));
+      }
+    }
     render(engine, "passes.jte", builder.passes(), dir.resolve("passes.html"));
     render(engine, "explorer.jte", builder.explorer(), dir.resolve("explorer.html"));
     render(engine, "removed.jte", builder.removed(), dir.resolve("removed.html"));
