@@ -92,6 +92,13 @@
     <figure class="chart">$unsafe{r.timelineChart()}</figure>
     @endif
 
+    @if(!r.warmupChart().isEmpty() || !r.warmupText().isEmpty())
+    <h3>Warm-up: time to reach C2</h3>
+    <p class="muted">Until a hot method reaches C2, the optimizing compiler, it runs in the interpreter or as C1 code. Ristretto's inlining and smaller bytecode can get it there sooner; bigger methods can make it later.</p>
+    @if(!r.warmupChart().isEmpty())<figure class="chart">$unsafe{r.warmupChart()}</figure>@endif
+    @if(!r.warmupText().isEmpty())<p>${r.warmupText()}</p>@endif
+    @endif
+
     @if(r.machineCode() != null)
     <h3>Machine code</h3>
     @if(r.machineCode().methods().isEmpty())

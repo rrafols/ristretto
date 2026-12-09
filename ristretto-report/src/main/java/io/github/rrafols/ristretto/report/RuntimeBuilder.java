@@ -97,7 +97,7 @@ final class RuntimeBuilder {
     String id = "runtime-" + n;
     if (rc.problem() != null) {
       return new RuntimeSection(id, rc.runtime().label(), rc.problem(), "Incomplete", "warning", "",
-          List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), "", "", null);
+          List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), "", "", null, "", "");
     }
     SideSummary b = rc.original();
     SideSummary a = rc.optimized();
@@ -151,7 +151,87 @@ final class RuntimeBuilder {
     recordings.add(recording("optimized.jfr", a.recording(), n));
     return new RuntimeSection(id, rc.runtime().label(), null, verdict(rc), verdictCss(rc),
         timingText(rc), environment(rc), rows, findings, inlining, inliningCounts, methods, recordings,
-        timingChart(rc), timelineChart(rc), machineCode(rc, id, codePages));
+        timingChart(rc), timelineChart(rc), machineCode(rc, id, codePages), warmupChart(rc), warmupText(rc));
+  }
+
+  // ---------------------------------------------------------------- warm-up
+
+  private static final int WARMUP_ROWS = 15;
+
+  /** Hot methods that reached C2 in both versions, busiest first. */
+  private static List<MethodComparison> warmupMethods(RuntimeComparison rc) {
+    if (rc.forcedCompilation()) {
+      return List.of(); // everything is compiled on its first call
+    }
+    return rc.methods().stream()
+        .filter(m -> m.original().firstC2Millis() >= 0 && m.optimized() != null && m.optimized().firstC2Millis() >= 0)
+        .limit(WARMUP_ROWS)
+        .toList();
+  }
+
+  private static String warmupChart(RuntimeComparison rc) {
+    List<MethodComparison> methods = warmupMethods(rc);
+    if (methods.isEmpty()) {
+      return "";
+    }
+    List<Charts.Pair> rows = new ArrayList<>();
+    for (MethodComparison m : methods) {
+      long b = m.original().firstC2Millis();
+      long a = m.optimized().firstC2Millis();
+      rows.add(new Charts.Pair(shortName(m.method()), b, a, JavaNames.pretty(m.method()) + ": C2 at " + b
+          + " ms → " + a + " ms (" + signedMillis(a - b) + ")"));
+    }
+    return Charts.legend(List.of(
+            new Charts.LegendItem("viz-total", "dot", "original"),
+            new Charts.LegendItem("viz-accent", "dot", "optimized, earlier or same"),
+            new Charts.LegendItem("viz-grow", "dot", "optimized, later")))
+        + Charts.dumbbell(rows, "Time since JVM start when each hot method was first compiled by C2",
+            x -> Math.round(x) + " ms");
+  }
+
+  private String warmupText(RuntimeComparison rc) {
+    if (rc.forcedCompilation()) {
+      return "";
+    }
+    List<MethodComparison> methods = warmupMethods(rc);
+    List<String> inlined = new ArrayList<>();
+    List<String> lost = new ArrayList<>();
+    for (MethodComparison m : rc.methods()) {
+      if (m.original().firstC2Millis() < 0) {
+        continue;
+      }
+      if (m.optimized() == null) {
+        inlined.add(shortName(m.method()));
+      } else if (m.optimized().firstC2Millis() < 0) {
+        lost.add(shortName(m.method()));
+      }
+    }
+    StringBuilder sb = new StringBuilder();
+    if (!methods.isEmpty()) {
+      long readyB = methods.stream().mapToLong(m -> m.original().firstC2Millis()).max().orElse(0);
+      long readyA = methods.stream().mapToLong(m -> m.optimized().firstC2Millis()).max().orElse(0);
+      List<Long> diffs = methods.stream()
+          .map(m -> m.optimized().firstC2Millis() - m.original().firstC2Millis()).sorted().toList();
+      long median = diffs.get(diffs.size() / 2);
+      sb.append("The ").append(methods.size() == 1 ? "hot method reached" : methods.size() + " hot methods had all reached")
+          .append(" C2 by ").append(readyB).append(" ms in the original and ").append(readyA)
+          .append(" ms in the optimized program; the median method got there ")
+          .append(median == 0 ? "at the same time" : Math.abs(median) + " ms " + (median < 0 ? "earlier" : "later"))
+          .append(". One recorded run of each, so differences of a few milliseconds can be noise.");
+    }
+    if (!inlined.isEmpty()) {
+      sb.append(sb.isEmpty() ? "" : " ").append("Not shown, inlined by Ristretto and compiled with their callers: ")
+          .append(String.join(", ", inlined)).append('.');
+    }
+    if (!lost.isEmpty()) {
+      sb.append(sb.isEmpty() ? "" : " ").append("Not shown, never reached C2 in the optimized run: ")
+          .append(String.join(", ", lost)).append('.');
+    }
+    return sb.toString();
+  }
+
+  private static String signedMillis(long d) {
+    return d == 0 ? "same" : (d > 0 ? "+" : "−") + Math.abs(d) + " ms";
   }
 
   // ---------------------------------------------------------------- machine code

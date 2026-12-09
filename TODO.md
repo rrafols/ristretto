@@ -76,7 +76,8 @@ The same method compiles differently depending on the JVM vendor and version, th
 - [x] Charts (inline SVG): timing per run, compilation timeline per method (original vs optimized), savings waterfall, before/after breakdown, critical methods.
 - [ ] Skipped: LogCompilation. `jdk.CompilerInlining` already gives the inlining tree with reasons; add LogCompilation only if B2 needs inline scopes it lacks.
 - [ ] A `JitProbe` interface, to add when a second engine (Graal, OpenJ9) arrives.
-- [ ] Warm-up view: time to reach C2 for hot methods as its own chart, plus startup-only runs.
+- [x] Warm-up view: when each hot method first reached C2, original against optimized (left out under `-Xcomp`).
+- [ ] Startup-only runs (time to first output, classes loaded).
 
 What B1 already found, and what changed in the inliner because of it:
 - Inlining a method with a loop into the middle of an expression left values on the operand stack during the loop. HotSpot cannot compile such a loop on the stack (OSR), so it ran interpreted: a 4× slowdown on hot-path. The inliner now moves those values to locals around the inlined body; only calls inside a constructor call (`new X(loop())`) are still refused (`inline.loop-in-expression`).

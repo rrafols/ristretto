@@ -166,7 +166,9 @@ public final class Views {
       List<Link> recordings,
       String timingChart,
       String timelineChart,
-      MachineCodeView machineCode) {}
+      MachineCodeView machineCode,
+      String warmupChart,
+      String warmupText) {}
 
   /** Machine code of the busiest methods; {@code null} when not captured. */
   public record MachineCodeView(String disassembler, String note, List<AsmMethodView> methods) {}

@@ -8,6 +8,7 @@ import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -105,5 +106,26 @@ class RistrettoCliTest {
     assertThat(out.toString()).contains("Runtime");
     assertThat(Files.readString(dir.resolve("report/runtime.html"))).contains("Original", "Optimized");
     assertThat(dir.resolve("report/data/jit/runtime-1/optimized.jfr")).exists();
+  }
+
+  /** -Xcomp compiles even a run this short, so there is machine code to link to the bytecode. */
+  @Test
+  void forcedCompilationLinksBytecodeToMachineCode() throws Exception {
+    Path in = jar("demo.App");
+    int code = run("--in", in.toString(), "--out", dir.resolve("out.jar").toString(),
+        "--report", dir.resolve("report").toString(), "--jit", "--jit-runs", "1", "--jit-asm", "2",
+        "--jit-jvm-arg=-Xcomp", "--jit-jvm-arg=-XX:-TieredCompilation");
+    assertThat(code).as(err.toString()).isZero();
+    assertThat(out.toString()).contains("-Xcomp: measures compiling");
+    String runtime = Files.readString(dir.resolve("report/runtime.html"));
+    assertThat(runtime).contains("Timing not comparable", "jit.forced", "Bytecode next to machine code")
+        .doesNotContain("Warm-up: time to reach C2");
+    List<Path> pages;
+    try (var files = Files.list(dir.resolve("report/code"))) {
+      pages = files.toList();
+    }
+    assertThat(pages).isNotEmpty();
+    String page = Files.readString(pages.get(0));
+    assertThat(page).contains("Bytecode and machine code", "data-bci=\"0\"").containsPattern("data-bcis=\"\\d");
   }
 }
