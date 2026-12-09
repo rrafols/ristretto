@@ -358,3 +358,9 @@ pre.bc .bc-bci { display: inline-block; min-width: 3.2em; color: var(--muted); }
 pre.bc .bc-line.linked, .xref pre.asm .line[data-bcis]:not([data-bcis=""]) { cursor: pointer; }
 pre.bc .bc-line.linked .bc-bci { color: var(--text); font-weight: 600; }
 .xref .line.hl { outline: 2px solid var(--accent, #e07a2e); outline-offset: -2px; background: color-mix(in srgb, var(--accent, #e07a2e) 16%, transparent); }
+
+/* One change: code before and after, impact */
+ul.rewrites { list-style: none; margin: .3rem 0; padding: 0; font-size: .85rem; }
+ul.rewrites li { margin: .15rem 0; }
+ul.rewrites code { background: var(--code-bg); padding: .05rem .3rem; border-radius: 3px; }
+p.impact { margin: .3rem 0; font-size: .85rem; color: var(--muted); }

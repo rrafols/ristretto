@@ -1,5 +1,6 @@
 package io.github.rrafols.ristretto.opt;
 
+import io.github.rrafols.ristretto.model.InsnText;
 import io.github.rrafols.ristretto.analysis.KeepRuleMatcher;
 import io.github.rrafols.ristretto.config.ClassSpec;
 import io.github.rrafols.ristretto.config.MemberSpec;
@@ -10,6 +11,7 @@ import io.github.rrafols.ristretto.model.ClassInfo;
 import io.github.rrafols.ristretto.model.ClassPool;
 import io.github.rrafols.ristretto.model.Insns;
 import io.github.rrafols.ristretto.model.MethodRef;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
@@ -49,6 +51,7 @@ public final class AssumeNoSideEffectsPass implements Pass {
     for (ClassInfo c : pool.programClasses()) {
       for (MethodNode m : c.node().methods) {
         Map<String, Integer> removed = new TreeMap<>();
+        List<String[]> rewrites = new ArrayList<>();
         for (AbstractInsnNode insn : m.instructions.toArray()) {
           if (!(insn instanceof MethodInsnNode call) || call.owner.startsWith("[")) {
             continue;
@@ -74,6 +77,9 @@ public final class AssumeNoSideEffectsPass implements Pass {
           if (call.getOpcode() != Opcodes.INVOKESTATIC) {
             pops.add(new org.objectweb.asm.tree.InsnNode(Opcodes.POP));
           }
+          rewrites.add(new String[] {
+              InsnText.of(call) + (ret.getSort() != Type.VOID ? "; " + InsnText.of(next) : ""),
+              InsnText.of(pops) + (pops.size() == 0 ? "" : " (the arguments, still computed, are dropped)")});
           if (ret.getSort() != Type.VOID) {
             m.instructions.remove(next);
           }
@@ -85,8 +91,9 @@ public final class AssumeNoSideEffectsPass implements Pass {
         }
         if (!removed.isEmpty()) {
           int total = removed.values().stream().mapToInt(Integer::intValue).sum();
-          ctx.journal()
-              .event(EventKind.SIMPLIFIED, id(), Target.ofId(c.originalId(m)))
+          var event = ctx.journal().event(EventKind.SIMPLIFIED, id(), Target.ofId(c.originalId(m)));
+          rewrites.forEach(r -> event.rewrite(r[0], r[1]));
+          event
               .summary("Removed " + total + " call" + (total == 1 ? "" : "s") + " assumed free of side effects")
               .detail(
                   removed.entrySet().stream()

@@ -1,5 +1,6 @@
 package io.github.rrafols.ristretto.opt;
 
+import io.github.rrafols.ristretto.model.InsnText;
 import io.github.rrafols.ristretto.journal.EventKind;
 import io.github.rrafols.ristretto.journal.JavaNames;
 import io.github.rrafols.ristretto.journal.Target;
@@ -89,6 +90,7 @@ public final class InlineTrivialPass implements Pass {
           continue;
         }
         Map<String, Integer> inlinedHere = new TreeMap<>();
+        List<String[]> rewrites = new ArrayList<>();
         for (AbstractInsnNode insn : m.instructions.toArray()) {
           if (!(insn instanceof MethodInsnNode call) || call.owner.startsWith("[")) {
             continue;
@@ -124,6 +126,7 @@ public final class InlineTrivialPass implements Pass {
             AccessWidener.widen(ctx, id(), caller, pool.get(f.owner), field);
           }
           InsnList replacement = build(caller, m, call, t);
+          rewrites.add(new String[] {InsnText.of(call), InsnText.of(replacement)});
           m.instructions.insert(call, replacement);
           m.instructions.remove(call);
           caller.markCodeModified();
@@ -146,8 +149,10 @@ public final class InlineTrivialPass implements Pass {
         }
         if (!inlinedHere.isEmpty()) {
           int total = inlinedHere.values().stream().mapToInt(Integer::intValue).sum();
-          ctx.journal()
-              .event(EventKind.INLINED, id(), Target.ofId(caller.originalId(m)))
+          var event = ctx.journal()
+              .event(EventKind.INLINED, id(), Target.ofId(caller.originalId(m)));
+          rewrites.forEach(r -> event.rewrite(r[0], r[1]));
+          event
               .summary("Inlined " + total + " trivial call" + (total == 1 ? "" : "s"))
               .detail(
                   inlinedHere.entrySet().stream()

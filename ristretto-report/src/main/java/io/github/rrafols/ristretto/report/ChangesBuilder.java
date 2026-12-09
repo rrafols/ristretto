@@ -1,5 +1,6 @@
 package io.github.rrafols.ristretto.report;
 
+import io.github.rrafols.ristretto.analysis.Profile;
 import io.github.rrafols.ristretto.journal.Event;
 import io.github.rrafols.ristretto.journal.EventKind;
 import io.github.rrafols.ristretto.journal.Ids;
@@ -130,11 +131,19 @@ final class ChangesBuilder {
     return result;
   }
 
+  private static final int MAX_REWRITES = 8;
+  private static final java.util.regex.Pattern METHOD_LINE =
+      java.util.regex.Pattern.compile("[\\w.$<>]+\\(.*\\)( ×\\d+)?");
+
   private ChangeItem item(Event e, String root) {
     Link target = e.target().kind() == TargetKind.PROGRAM || e.target().kind() == TargetKind.RESOURCE
         ? new Link(e.target().display(), null)
         : ctx.link(e.target().id(), root);
-    List<String> lines = e.detail().lines().map(String::strip).filter(l -> !l.isEmpty()).toList();
+    List<String> lines = e.detail().lines().map(String::strip).filter(l -> !l.isEmpty())
+        // The rewrites already name each method a call went to.
+        .filter(l -> e.rewrites().isEmpty() || e.detail().strip().lines().findFirst().orElse("").endsWith(":")
+            || !METHOD_LINE.matcher(l).matches())
+        .toList();
     String summary = e.summary();
     if (!lines.isEmpty() && lines.get(0).endsWith(":")) {
       // A heading such as "Callers:" reads better after the summary than as a list item.
@@ -146,8 +155,33 @@ final class ChangesBuilder {
       cut.add("… and " + (lines.size() - MAX_DETAIL_LINES) + " more");
       lines = cut;
     }
+    List<Views.RewriteView> rewrites = new ArrayList<>();
+    for (Event.Rewrite r : e.rewrites()) {
+      if (rewrites.size() == MAX_REWRITES) {
+        int rest = e.rewrites().subList(MAX_REWRITES, e.rewrites().size()).stream().mapToInt(Event.Rewrite::count).sum();
+        rewrites.add(new Views.RewriteView("… and " + rest + " more", "", ""));
+        break;
+      }
+      rewrites.add(new Views.RewriteView(r.before(), r.after(), r.count() > 1 ? "×" + r.count() : ""));
+    }
     return new ChangeItem(target, summary, lines, e.evidence(),
-        e.bytesSaved() > 0 ? "≈" + Fmt.bytes(e.bytesSaved()) : "");
+        e.bytesSaved() > 0 ? "≈" + Fmt.bytes(e.bytesSaved()) : "", rewrites, impact(e));
+  }
+
+  /** With a profile: how hot the code the change touched was. */
+  private String impact(Event e) {
+    Profile profile = ctx.in.profile();
+    if (profile == null || profile.totalSamples() == 0 || e.target().kind() != TargetKind.METHOD) {
+      return "";
+    }
+    Profile.Samples s = profile.lookup(e.target().id());
+    if (s.total() == 0) {
+      return "Cold: not in any CPU sample of the profile, so the change only matters for size and startup.";
+    }
+    return String.format(java.util.Locale.ROOT,
+        "Hot: on the stack in %s of %s CPU samples (%.1f%%), %s with the method itself running.",
+        Fmt.count(s.total()), Fmt.count(profile.totalSamples()), 100.0 * s.total() / profile.totalSamples(),
+        Fmt.count(s.self()));
   }
 
   private String count(Group g, List<Event> list, boolean forClass) {

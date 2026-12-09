@@ -34,11 +34,12 @@ What is still missing is attribution **per pass** and per-change evidence beyond
 - [x] Waterfall by pass on the Passes page (input → re-encoding → shrink → … → mangle → output) and a step-by-step table on each class page.
 - [ ] Per method, plus a stepper through the bytecode after each pass (needs method-level snapshots; class-level ones are cheap enough to take always).
 - [x] Evidence per change: events carry `evidence` (how the call target is known, size against the limit, null check kept, access widened, stack values moved, nothing extends the class), shown under "Why it was allowed" on each item.
-- [ ] A **change card** for every single change (today: one card per type of change, with the explanation shared by all items):
-  - **What:** e.g. `invokevirtual Item.getStock()` became `getfield Item.stock`.
-  - **Why it was allowed:** the evidence the decision used, e.g. single implementation (receiver classes considered), field accessible or widened, no static initializer involved.
-  - **Impact:** call sites removed, bytes, and with a profile the estimated calls avoided per run.
-  - **Trade-off:** e.g. stack traces lose the inlined frame.
+- [x] A **change card** for every single change: each item on the Changes and class pages shows
+  - **What:** the code before and after at each place (events carry `rewrites`), e.g. `invokevirtual Order.id()` → `getfield Order.id` ×3, for inlined getters/setters and methods, removed side-effect-free calls and write-only field stores;
+  - **Why it was allowed:** the evidence the decision used;
+  - **Impact:** bytes, and with a profile how hot the code was (CPU samples);
+  - **Trade-off:** per type of change, shared by its items.
+- [ ] Rewrites for the remaining passes (peephole folds, eliminated locals, constant returns), and calls avoided per run from a profile with call counts.
 - [x] Cards for **blocked** changes, grouped by reason, with what it costs and what would unblock it (`BlockedCatalog`, shared with the Advice page), on the Changes and class pages. Every blocked reason code now has its own advice.
 - [ ] Class summaries with exact per-change bytes (today the sentence uses counts and the class's measured total).
 

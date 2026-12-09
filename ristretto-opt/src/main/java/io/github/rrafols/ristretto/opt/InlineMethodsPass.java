@@ -1,5 +1,6 @@
 package io.github.rrafols.ristretto.opt;
 
+import io.github.rrafols.ristretto.model.InsnText;
 import io.github.rrafols.ristretto.config.OptimizationLevel;
 import io.github.rrafols.ristretto.journal.EventKind;
 import io.github.rrafols.ristretto.journal.JavaNames;
@@ -95,6 +96,7 @@ public final class InlineMethodsPass implements Pass {
   private static final class Stats {
     int inlined;
     final java.util.Set<String> evidence = new java.util.LinkedHashSet<>();
+    final List<String[]> rewrites = new ArrayList<>();
     final TreeSet<String> callers = new TreeSet<>();
     String why;
     final Map<String, String> blocked = new LinkedHashMap<>();
@@ -124,6 +126,7 @@ public final class InlineMethodsPass implements Pass {
           continue;
         }
         Map<String, Integer> inlinedHere = new TreeMap<>();
+        List<String[]> rewrites = new ArrayList<>();
         for (AbstractInsnNode insn : m.instructions.toArray()) {
           if (!(insn instanceof MethodInsnNode call) || call.owner.startsWith("[")
               || call.name.startsWith("<")) {
@@ -161,10 +164,15 @@ public final class InlineMethodsPass implements Pass {
           Lines lines = ctx.attributes().keeps("LineNumberTable")
               ? Lines.of(ctx.inlineFrames(), caller.originalId(m), calleeId, m, call, target.method())
               : null;
+          String[] rewrite = {InsnText.of(call), "its body, " + cand.size() + " instructions"
+              + (call.getOpcode() != Opcodes.INVOKESTATIC ? " after a null check on the receiver" : "")
+              + (lines != null ? ", with line numbers of its own" : "")};
           inline(m, call, target, spill, m.maxLocals, lines);
           caller.markCodeModified();
           changed = true;
           Stats s = stats.computeIfAbsent(calleeId, k -> new Stats());
+          s.rewrites.add(rewrite);
+          rewrites.add(rewrite);
           s.inlined++;
           s.callers.add(caller.originalId(m));
           s.why = cand.singleSite() && cand.size() > limits.small() ? "only call site" : "small method";
@@ -202,8 +210,9 @@ public final class InlineMethodsPass implements Pass {
         }
         if (!inlinedHere.isEmpty()) {
           int total = inlinedHere.values().stream().mapToInt(Integer::intValue).sum();
-          ctx.journal()
-              .event(EventKind.INLINED, id(), Target.ofId(caller.originalId(m)))
+          var event = ctx.journal().event(EventKind.INLINED, id(), Target.ofId(caller.originalId(m)));
+          rewrites.forEach(r -> event.rewrite(r[0], r[1]));
+          event
               .summary("Inlined " + total + " method call" + (total == 1 ? "" : "s"))
               .detail(
                   inlinedHere.entrySet().stream()
@@ -818,8 +827,9 @@ public final class InlineMethodsPass implements Pass {
     stats.forEach(
         (calleeId, s) -> {
           if (s.inlined > 0) {
-            ctx.journal()
-                .event(EventKind.INLINED, id(), Target.ofId(calleeId))
+            var event = ctx.journal().event(EventKind.INLINED, id(), Target.ofId(calleeId));
+            s.rewrites.forEach(r -> event.rewrite(r[0], r[1]));
+            event
                 .summary(
                     "Inlined at " + s.inlined + " call site" + (s.inlined == 1 ? "" : "s")
                         + " (" + s.why + ")")

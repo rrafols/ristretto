@@ -45,6 +45,10 @@ class InlineTrivialPassTest {
     int access = f.pool.programClass("p/Point").node().fields.get(0).access;
     assertThat(access & Opcodes.ACC_PUBLIC).as("other package: public").isNotZero();
     assertThat(f.call("q.Use", "demo")).isEqualTo(42);
+    assertThat(f.events(EventKind.INLINED, "inline.caller"))
+        .flatExtracting(e -> e.rewrites())
+        .extracting(r -> r.before() + " -> " + r.after())
+        .containsExactly("invokevirtual Point.getX() -> getfield Point.x");
   }
 
   @Test

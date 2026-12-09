@@ -40,6 +40,19 @@ public final class Journal {
       String reasonCode,
       int bytesSaved,
       List<String> evidence) {
+    return record(kind, pass, target, summary, detail, reasonCode, bytesSaved, evidence, List.of());
+  }
+
+  public synchronized Event record(
+      EventKind kind,
+      String pass,
+      Target target,
+      String summary,
+      String detail,
+      String reasonCode,
+      int bytesSaved,
+      List<String> evidence,
+      List<Event.Rewrite> rewrites) {
     Event e =
         new Event(
             events.size(),
@@ -51,7 +64,8 @@ public final class Journal {
             detail == null ? "" : detail,
             reasonCode == null ? "" : reasonCode,
             bytesSaved,
-            evidence);
+            evidence,
+            rewrites);
     events.add(e);
     return e;
   }
@@ -102,6 +116,7 @@ public final class Journal {
     private String reason = "";
     private int bytes;
     private final List<String> evidence = new ArrayList<>();
+    private final java.util.Map<String, Event.Rewrite> rewrites = new java.util.LinkedHashMap<>();
 
     private Builder(EventKind kind, String pass, Target target) {
       this.kind = kind;
@@ -137,13 +152,28 @@ public final class Journal {
       return this;
     }
 
+    /** Code before and after the change at one place; the same rewrite again counts up. */
+    public Builder rewrite(String before, String after) {
+      rewrites.merge(before + "\u0000" + after, new Event.Rewrite(before, after, 1),
+          (a, b) -> new Event.Rewrite(a.before(), a.after(), a.count() + 1));
+      return this;
+    }
+
+    public Builder rewrites(java.util.Collection<Event.Rewrite> list) {
+      for (Event.Rewrite r : list) {
+        rewrites.merge(r.before() + "\u0000" + r.after(), r,
+            (a, b) -> new Event.Rewrite(a.before(), a.after(), a.count() + b.count()));
+      }
+      return this;
+    }
+
     public Builder bytes(int bytesSaved) {
       this.bytes = bytesSaved;
       return this;
     }
 
     public Event log() {
-      return record(kind, pass, target, summary, detail, reason, bytes, evidence);
+      return record(kind, pass, target, summary, detail, reason, bytes, evidence, List.copyOf(rewrites.values()));
     }
   }
 }

@@ -86,7 +86,11 @@ public final class Views {
   /** One change: what it was applied to, what happened, and the specifics. */
   /** One change; {@code evidence} lists the facts that made it allowed. */
   public record ChangeItem(
-      Link target, String summary, List<String> details, List<String> evidence, String bytes) {}
+      Link target, String summary, List<String> details, List<String> evidence, String bytes,
+      List<RewriteView> rewrites, String impact) {}
+
+  /** Code before and after at one or more places ({@code count}). */
+  public record RewriteView(String before, String after, String count) {}
 
   /** All changes of one type, with the explanation shared by all of them. */
   public record ChangeGroup(
