@@ -39,16 +39,20 @@ final class ChangeCatalog {
         "A method call was replaced by a copy of the called method's body.",
         "Each call had exactly one possible target: a static, private or final method, or the"
             + " only implementation among the classes the program instantiates. The copied code"
-            + " is legal in the caller (every member it touches is accessible there, it has no"
-            + " exception handlers or monitors), class initialization happens in the same order,"
+            + " is legal in the caller (every member it touches is accessible there, it uses no"
+            + " monitors), its exception handlers come before the caller's so they still catch"
+            + " first, class initialization happens in the same order,"
             + " and a null receiver still throws NullPointerException at the same point.",
         "One method invocation fewer every time that code runs: no frame to set up, no argument"
             + " passing. This matters most in the interpreter and before the JIT compiles the"
             + " caller. Methods used only through inlining disappear. Callers grow, and HotSpot's"
             + " JIT inlines a callee only below its own limits (35 bytes of bytecode, 325 bytes"
             + " for hot call sites), so smaller methods also help the JIT.",
-        "Stack traces no longer show the inlined frame: an exception thrown inside inlined code"
-            + " is reported at the caller's line."),
+        "Inlined code gets new line numbers in the caller, above the caller's own lines, so a"
+            + " stack trace shows one frame where there were several. The mapping file records"
+            + " which frames each of those lines stands for: the \"ristretto retrace\" command (or any"
+            + " ProGuard/R8 retrace tool) restores the original trace. With --level size line"
+            + " numbers are removed and inlined code is reported at the caller."),
     SIMPLIFIED(
         "simplified",
         "Code simplified",

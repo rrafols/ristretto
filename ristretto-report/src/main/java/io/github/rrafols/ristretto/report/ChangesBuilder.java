@@ -1,17 +1,19 @@
 package io.github.rrafols.ristretto.report;
 
+import io.github.rrafols.ristretto.analysis.Profile;
 import io.github.rrafols.ristretto.journal.Event;
 import io.github.rrafols.ristretto.journal.EventKind;
 import io.github.rrafols.ristretto.journal.Ids;
 import io.github.rrafols.ristretto.journal.JavaNames;
 import io.github.rrafols.ristretto.journal.TargetKind;
 import io.github.rrafols.ristretto.report.ChangeCatalog.Group;
+import io.github.rrafols.ristretto.report.Views.BlockedGroup;
+import io.github.rrafols.ristretto.report.Views.BlockedItem;
 import io.github.rrafols.ristretto.report.Views.ChangeGroup;
 import io.github.rrafols.ristretto.report.Views.ChangeItem;
 import io.github.rrafols.ristretto.report.Views.ChangesPage;
 import io.github.rrafols.ristretto.report.Views.ImpactPoint;
 import io.github.rrafols.ristretto.report.Views.InstanceSizeView;
-import io.github.rrafols.ristretto.report.Views.KindCount;
 import io.github.rrafols.ristretto.report.Views.Link;
 import io.github.rrafols.ristretto.report.Views.SavingRow;
 import java.util.ArrayList;
@@ -72,18 +74,34 @@ final class ChangesBuilder {
   ChangesPage page() {
     List<ChangeGroup> groups = groups(ctx.events, "", false, MAX_ITEMS);
     List<InstanceSizeView> instances = instanceChanges().stream().map(c -> instanceView(c, "")).toList();
-    Map<String, Integer> blocked = new LinkedHashMap<>();
-    for (Event e : ctx.events) {
+    List<BlockedGroup> blocked = blockedGroups(ctx.events, "", MAX_ITEMS);
+    int blockedTotal = blocked.stream().mapToInt(BlockedGroup::count).sum();
+    return new ChangesPage(groups, instances, blockedTotal, blocked);
+  }
+
+  /** Blocked optimizations grouped by reason, the most frequent first. */
+  List<BlockedGroup> blockedGroups(List<Event> events, String root, int maxItems) {
+    Map<String, List<Event>> byReason = new LinkedHashMap<>();
+    for (Event e : events) {
       if (e.kind() == EventKind.BLOCKED) {
-        blocked.merge(e.reasonCode(), 1, Integer::sum);
+        byReason.computeIfAbsent(e.reasonCode(), k -> new ArrayList<>()).add(e);
       }
     }
-    List<KindCount> byReason = new ArrayList<>();
-    blocked.entrySet().stream()
-        .sorted(Map.Entry.<String, Integer>comparingByValue().reversed())
-        .forEach(e -> byReason.add(new KindCount(e.getKey(), "blocked", e.getValue())));
-    int blockedTotal = blocked.values().stream().mapToInt(Integer::intValue).sum();
-    return new ChangesPage(groups, instances, blockedTotal, byReason);
+    List<BlockedGroup> out = new ArrayList<>();
+    byReason.entrySet().stream()
+        .sorted(Comparator.comparingInt((Map.Entry<String, List<Event>> e) -> -e.getValue().size())
+            .thenComparing(Map.Entry::getKey))
+        .forEach(e -> {
+          BlockedCatalog.Entry c = BlockedCatalog.of(e.getKey());
+          List<BlockedItem> items = e.getValue().stream().limit(maxItems)
+              .map(ev -> new BlockedItem(ctx.link(ev.target().id(), root), ev.summary(),
+                  ev.detail().lines().map(String::strip).filter(l -> !l.isEmpty()).toList()))
+              .toList();
+          out.add(new BlockedGroup("blocked-" + e.getKey().replace('.', '-'), e.getKey(), c.label(),
+              e.getValue().size(), c.effect(), c.unblock(), items,
+              Math.max(0, e.getValue().size() - maxItems)));
+        });
+    return out;
   }
 
   /**
@@ -113,11 +131,19 @@ final class ChangesBuilder {
     return result;
   }
 
+  private static final int MAX_REWRITES = 8;
+  private static final java.util.regex.Pattern METHOD_LINE =
+      java.util.regex.Pattern.compile("[\\w.$<>]+\\(.*\\)( ×\\d+)?");
+
   private ChangeItem item(Event e, String root) {
     Link target = e.target().kind() == TargetKind.PROGRAM || e.target().kind() == TargetKind.RESOURCE
         ? new Link(e.target().display(), null)
         : ctx.link(e.target().id(), root);
-    List<String> lines = e.detail().lines().map(String::strip).filter(l -> !l.isEmpty()).toList();
+    List<String> lines = e.detail().lines().map(String::strip).filter(l -> !l.isEmpty())
+        // The rewrites already name each method a call went to.
+        .filter(l -> e.rewrites().isEmpty() || e.detail().strip().lines().findFirst().orElse("").endsWith(":")
+            || !METHOD_LINE.matcher(l).matches())
+        .toList();
     String summary = e.summary();
     if (!lines.isEmpty() && lines.get(0).endsWith(":")) {
       // A heading such as "Callers:" reads better after the summary than as a list item.
@@ -129,8 +155,33 @@ final class ChangesBuilder {
       cut.add("… and " + (lines.size() - MAX_DETAIL_LINES) + " more");
       lines = cut;
     }
-    return new ChangeItem(target, summary, lines,
-        e.bytesSaved() > 0 ? "≈" + Fmt.bytes(e.bytesSaved()) : "");
+    List<Views.RewriteView> rewrites = new ArrayList<>();
+    for (Event.Rewrite r : e.rewrites()) {
+      if (rewrites.size() == MAX_REWRITES) {
+        int rest = e.rewrites().subList(MAX_REWRITES, e.rewrites().size()).stream().mapToInt(Event.Rewrite::count).sum();
+        rewrites.add(new Views.RewriteView("… and " + rest + " more", "", ""));
+        break;
+      }
+      rewrites.add(new Views.RewriteView(r.before(), r.after(), r.count() > 1 ? "×" + r.count() : ""));
+    }
+    return new ChangeItem(target, summary, lines, e.evidence(),
+        e.bytesSaved() > 0 ? "≈" + Fmt.bytes(e.bytesSaved()) : "", rewrites, impact(e));
+  }
+
+  /** With a profile: how hot the code the change touched was. */
+  private String impact(Event e) {
+    Profile profile = ctx.in.profile();
+    if (profile == null || profile.totalSamples() == 0 || e.target().kind() != TargetKind.METHOD) {
+      return "";
+    }
+    Profile.Samples s = profile.lookup(e.target().id());
+    if (s.total() == 0) {
+      return "Cold: not in any CPU sample of the profile, so the change only matters for size and startup.";
+    }
+    return String.format(java.util.Locale.ROOT,
+        "Hot: on the stack in %s of %s CPU samples (%.1f%%), %s with the method itself running.",
+        Fmt.count(s.total()), Fmt.count(profile.totalSamples()), 100.0 * s.total() / profile.totalSamples(),
+        Fmt.count(s.self()));
   }
 
   private String count(Group g, List<Event> list, boolean forClass) {
@@ -246,32 +297,15 @@ final class ChangesBuilder {
 
   /** Where the size reduction comes from, measured from the class files. */
   List<SavingRow> savings() {
-    ClassFileStats keptBefore = ClassFileStats.EMPTY;
-    ClassFileStats keptAfter = ClassFileStats.EMPTY;
-    long removedBytes = 0;
-    int removedClasses = 0;
     long total = 0;
+    int removedClasses = 0;
     for (String cls : ctx.in.originals().keySet()) {
-      ClassFileStats before = ctx.statsBefore(cls);
-      total += before.size();
-      ClassFileStats after = ctx.statsAfter(cls);
-      if (after == null) {
-        removedBytes += before.size();
+      total += ctx.statsBefore(cls).size();
+      if (ctx.statsAfter(cls) == null) {
         removedClasses++;
-      } else {
-        keptBefore = keptBefore.plus(before);
-        keptAfter = keptAfter.plus(after);
       }
     }
-    long[] saved = {
-      removedBytes,
-      keptBefore.code() - keptAfter.code(),
-      keptBefore.stackMaps() - keptAfter.stackMaps(),
-      (keptBefore.debug() + keptBefore.annotations() + keptBefore.otherAttributes())
-          - (keptAfter.debug() + keptAfter.annotations() + keptAfter.otherAttributes()),
-      keptBefore.constantPool() - keptAfter.constantPool(),
-      keptBefore.structure() - keptAfter.structure()
-    };
+    long[] saved = causes();
     String[][] labels = {
       {"Unused classes removed", plural(removedClasses, "class") + ", counted at their original size"},
       {"Bytecode of the remaining classes",
@@ -302,6 +336,70 @@ final class ChangesBuilder {
           s > 0 ? Fmt.pct(s, max) : 0));
     }
     return rows;
+  }
+
+  /** Bytes saved per cause, measured; negative where the output grew. */
+  private long[] causes() {
+    ClassFileStats keptBefore = ClassFileStats.EMPTY;
+    ClassFileStats keptAfter = ClassFileStats.EMPTY;
+    long removedBytes = 0;
+    for (String cls : ctx.in.originals().keySet()) {
+      ClassFileStats before = ctx.statsBefore(cls);
+      ClassFileStats after = ctx.statsAfter(cls);
+      if (after == null) {
+        removedBytes += before.size();
+      } else {
+        keptBefore = keptBefore.plus(before);
+        keptAfter = keptAfter.plus(after);
+      }
+    }
+    return new long[] {
+      removedBytes,
+      keptBefore.code() - keptAfter.code(),
+      keptBefore.stackMaps() - keptAfter.stackMaps(),
+      (keptBefore.debug() + keptBefore.annotations() + keptBefore.otherAttributes())
+          - (keptAfter.debug() + keptAfter.annotations() + keptAfter.otherAttributes()),
+      keptBefore.constantPool() - keptAfter.constantPool(),
+      keptBefore.structure() - keptAfter.structure()
+    };
+  }
+
+  private static final String[] SHORT_CAUSES = {
+    "Unused classes", "Bytecode", "Stack maps", "Debug info, metadata", "Constant pools", "Class structure"
+  };
+
+  /** The savings as a waterfall: input size, each cause, output size. */
+  String savingsChart() {
+    long before = 0;
+    long after = 0;
+    for (String cls : ctx.in.originals().keySet()) {
+      before += ctx.statsBefore(cls).size();
+      ClassFileStats a = ctx.statsAfter(cls);
+      after += a == null ? 0 : a.size();
+    }
+    long[] saved = causes();
+    List<Charts.Bar> rows = new ArrayList<>();
+    rows.add(new Charts.Bar("Input", 0, before, "total", Fmt.bytes(before),
+        "Input: " + Fmt.bytes(before) + " of class files"));
+    double running = before;
+    for (int i = 0; i < saved.length; i++) {
+      long s = saved[i];
+      if (s == 0) {
+        continue;
+      }
+      String value = s > 0 ? "−" + Fmt.bytes(s) : "+" + Fmt.bytes(-s);
+      rows.add(new Charts.Bar(SHORT_CAUSES[i], running, running - s, s > 0 ? "save" : "grow", value,
+          SHORT_CAUSES[i] + ": " + value + " (" + Fmt.pct(Math.abs(s), Math.max(1, before)) + "% of the input)"));
+      running -= s;
+    }
+    rows.add(new Charts.Bar("Output", 0, after, "total", Fmt.bytes(after),
+        "Output: " + Fmt.bytes(after) + " of class files (" + Fmt.change(before, after) + ")"));
+    return Charts.legend(List.of(
+            new Charts.LegendItem("viz-total", "bar", "total"),
+            new Charts.LegendItem("viz-save", "bar", "reduction"),
+            new Charts.LegendItem("viz-grow", "bar", "growth")))
+        + Charts.waterfall(rows, "Class file size from input to output, by cause",
+            Charts.BYTES);
   }
 
   String savedTotal() {
@@ -356,6 +454,17 @@ final class ChangesBuilder {
       points.add(new ImpactPoint(Fmt.change(before.code(), after.code()) + " bytecode",
           "(" + Fmt.bytes(before.code()) + " → " + Fmt.bytes(after.code()) + " of method code) to"
               + " interpret and compile.", "changes.html"));
+    }
+    long nowInlinable = ctx.events.stream().filter(e -> e.reasonCode().equals("jit.inline-limit.down")).count();
+    long nowHotInlinable = ctx.events.stream().filter(e -> e.reasonCode().equals("jit.hot-inline-limit.down")).count();
+    long grewPast = ctx.events.stream().filter(e -> e.reasonCode().endsWith(".up") && e.pass().equals("jit-limits")).count();
+    if (nowInlinable + nowHotInlinable > 0) {
+      points.add(new ImpactPoint(plural((int) (nowInlinable + nowHotInlinable), "method") + " now inlinable by the JIT",
+          (nowInlinable > 0 ? plural((int) nowInlinable, "method") + " shrank to 35 bytes or less (inlined at any call site)" : "")
+              + (nowInlinable > 0 && nowHotInlinable > 0 ? ", " : "")
+              + (nowHotInlinable > 0 ? plural((int) nowHotInlinable, "method") + " to 325 bytes or less (inlined at hot call sites)" : "")
+              + (grewPast > 0 ? "; " + plural((int) grewPast, "method") + " grew past a limit (see Advice)" : "") + ".",
+          "advice.html"));
     }
     InstanceLayout.Change best = null;
     for (InstanceLayout.Change c : instanceChanges()) {

@@ -43,6 +43,14 @@ public final class HtmlReport {
     render(engine, "changes.jte", builder.changes(), dir.resolve("changes.html"));
     render(engine, "advice.jte", builder.advice(advice), dir.resolve("advice.html"));
     render(engine, "critical.jte", builder.critical(), dir.resolve("critical.html"));
+    Views.RuntimePage runtime = builder.runtime();
+    render(engine, "runtime.jte", runtime, dir.resolve("runtime.html"));
+    if (!runtime.codePages().isEmpty()) {
+      Files.createDirectories(dir.resolve("code"));
+      for (Views.CodePage page : runtime.codePages()) {
+        render(engine, "code.jte", page, dir.resolve(page.file()));
+      }
+    }
     render(engine, "passes.jte", builder.passes(), dir.resolve("passes.html"));
     render(engine, "explorer.jte", builder.explorer(), dir.resolve("explorer.html"));
     render(engine, "removed.jte", builder.removed(), dir.resolve("removed.html"));
@@ -105,10 +113,34 @@ public final class HtmlReport {
     summary.put("classesAfter", in.finalClasses().size());
     json.put("summary", summary);
     json.put("passRuns", in.journal().passRuns());
+    if (in.sizeSteps() != null && !in.sizeSteps().isEmpty()) {
+      // Exact class file bytes after each pass run (-1: before the first), per class and in total.
+      List<Map<String, Object>> sizes = new java.util.ArrayList<>();
+      for (ReportInput.SizeStep step : in.sizeSteps()) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("passRun", step.passRun());
+        m.put("total", step.total());
+        Map<String, Integer> classes = new java.util.TreeMap<>();
+        step.classes().forEach((c, st) -> classes.put(c, st.size()));
+        m.put("classes", classes);
+        sizes.add(m);
+      }
+      json.put("sizeSteps", sizes);
+    }
     json.put("phases", in.journal().phases());
     json.put("advice", advice);
     json.put("events", ctx.events);
     json.put("verifyErrors", in.verifyErrors());
+    if (in.runtime() != null) {
+      Map<String, Object> runtime = new LinkedHashMap<>();
+      runtime.put("mainClass", in.runtime().mainClass());
+      runtime.put("args", in.runtime().workload().args());
+      runtime.put("jvmArgs", in.runtime().workload().jvmArgs());
+      runtime.put("runs", in.runtime().workload().runs());
+      runtime.put("timeoutSeconds", in.runtime().workload().timeout().toSeconds());
+      runtime.put("runtimes", in.runtime().runtimes());
+      json.put("runtime", runtime);
+    }
     if (in.mapping() != null) {
       json.put("classMapping", in.mapping().classes());
     }

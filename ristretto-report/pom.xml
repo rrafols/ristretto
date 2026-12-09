@@ -14,6 +14,7 @@
 
   <dependencies>
     <dependency><groupId>io.github.rrafols.ristretto</groupId><artifactId>ristretto-mangle</artifactId></dependency>
+    <dependency><groupId>io.github.rrafols.ristretto</groupId><artifactId>ristretto-jit</artifactId></dependency>
     <dependency><groupId>org.ow2.asm</groupId><artifactId>asm-util</artifactId></dependency>
     <dependency><groupId>gg.jte</groupId><artifactId>jte-runtime</artifactId></dependency>
     <dependency><groupId>com.fasterxml.jackson.core</groupId><artifactId>jackson-databind</artifactId></dependency>

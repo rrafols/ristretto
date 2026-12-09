@@ -12,6 +12,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
@@ -46,6 +47,7 @@ final class AdviceEngine {
     engine.writeOnlyFields();
     engine.keepRules();
     engine.inliningBlocked();
+    engine.jitLimits();
     engine.becameUnused();
     engine.debugInfo();
     engine.keptPackages();
@@ -257,6 +259,40 @@ final class AdviceEngine {
     }
   }
 
+  /** Methods that grew past one of HotSpot's size limits (journaled by the core). */
+  private void jitLimits() {
+    List<Event> huge = ctx.events.stream().filter(e -> e.reasonCode().equals("jit.huge-method.up")).toList();
+    if (!huge.isEmpty()) {
+      add("high", "JIT", huge.size() + " method(s) grew too large for the JIT to compile",
+          "Inlining made these methods larger than 8000 bytes of bytecode (HugeMethodLimit). HotSpot"
+              + " never compiles such methods: they run in the interpreter.",
+          "If any of them is hot, the program can become many times slower.",
+          "Exclude their callees from inlining (-keep,allowshrinking, or a lower --level), or split"
+              + " the method. Run with --jit to measure the effect.",
+          ids(huge));
+    }
+    List<Event> hot = ctx.events.stream().filter(e -> e.reasonCode().equals("jit.hot-inline-limit.up")).toList();
+    if (!hot.isEmpty()) {
+      add("medium", "JIT", hot.size() + " method(s) grew past C2's inlining limit",
+          "Inlining made these methods larger than 325 bytes of bytecode (FreqInlineSize). C2 does"
+              + " not inline methods that size into their callers, even at hot call sites.",
+          "Where one of them was inlined by C2 before, its callers now pay for a call. Often"
+              + " harmless (the method does enough work), sometimes a measurable slowdown.",
+          "Check the Runtime page (--jit) for \"C2 no longer inlines\" findings. --level speed"
+              + " keeps callers smaller.",
+          ids(hot));
+    }
+    List<Event> small = ctx.events.stream().filter(e -> e.reasonCode().equals("jit.inline-limit.up")).toList();
+    if (!small.isEmpty()) {
+      add("info", "JIT", small.size() + " method(s) grew past 35 bytes",
+          "These methods are now over 35 bytes of bytecode (MaxInlineSize), so the JIT inlines them"
+              + " only at call sites it sees as hot.",
+          "Cold call sites keep a call. Rarely matters.",
+          "Nothing to do in most cases.",
+          ids(small));
+    }
+  }
+
   private void inliningBlocked() {
     Map<String, List<Event>> byReason = new LinkedHashMap<>();
     for (Event e : events(EventKind.BLOCKED, e -> e.reasonCode().startsWith("inline."))) {
@@ -270,20 +306,14 @@ final class AdviceEngine {
                 + " direct field access in callers from other classes.",
             "Each call keeps the cost of a method invocation in the interpreter and the bytes of"
                 + " the accessor method.",
-            "Add -allowaccessmodification (or --allow-access-modification) so Ristretto may widen"
-                + " the field's access and inline the accessor: it only matters to code that"
-                + " inspects modifiers by reflection. Without it, nested classes compiled for Java"
-                + " 11+ are nestmates and can still be inlined, and package-private fields can be"
-                + " inlined within their package.",
+            BlockedCatalog.of("inline.field-not-accessible").unblock(),
             ids(list));
         case "inline.class-init" -> add("low", "Inlining",
             list.size() + " method(s) not inlined because of static initializers",
             "Calling these static methods may trigger class initialization, so the call cannot be"
                 + " removed without changing when that code runs.",
             "Static initializers also slow down startup and make code order-dependent.",
-            "Prefer compile-time constants (static final primitives or Strings, which javac"
-                + " inlines), or move state that needs initialization into a separate holder"
-                + " class.",
+            BlockedCatalog.of("inline.class-init").unblock(),
             ids(list));
         case "inline.polymorphic", "inline.interface-call" -> add("info", "Inlining",
             list.size() + " trivial method(s) are called polymorphically",
@@ -300,26 +330,65 @@ final class AdviceEngine {
             "Small or single-use methods are copied into their callers, but these use private"
                 + " fields, private methods or lambdas of their own class.",
             "Each call keeps its invocation cost, and the method cannot be removed.",
-            "Add -allowaccessmodification so private fields can be widened when needed. Private"
-                + " methods and lambdas are never widened: moving the logic into the class that"
-                + " uses it, or making the helper static and package-private, helps.",
+            BlockedCatalog.of("inline.inaccessible").unblock(),
             ids(list));
         case "inline.has-handlers" -> add("info", "Inlining",
-            list.size() + " small method(s) not inlined because they contain try/catch",
-            "Methods with exception handlers are not inlined yet.",
+            list.size() + " method(s) with try/catch not inlined into a constructor call",
+            "These methods have exception handlers and are called while an object is being"
+                + " constructed, e.g. new Result(parse(s)). A handler starts with an empty operand"
+                + " stack, so Ristretto moves the waiting values to locals first; an object whose"
+                + " constructor has not run cannot be moved, so these calls stay.",
             "Each call keeps its invocation cost.",
-            "Nothing to do in most cases; the JIT inlines hot methods at runtime regardless.",
+            BlockedCatalog.of("inline.has-handlers").unblock(),
             ids(list));
         case "inline.caller-too-large" -> add("medium", "Inlining",
             list.size() + " inlining(s) skipped to keep callers compilable",
             "Inlining would have made the caller larger than the JIT compiles comfortably"
                 + " (HotSpot does not compile methods over 8000 bytes of bytecode).",
             "Very large methods run interpreted or are optimized poorly.",
-            "Split the large callers listed below into smaller methods.",
+            BlockedCatalog.of("inline.caller-too-large").unblock(),
             ids(list));
-        default -> add("info", "Inlining", list.size() + " inlining opportunities were blocked",
-            "Reason: " + reason, "See each event for details.", "See each event for details.",
+        case "inline.huge-caller" -> add("info", "Inlining",
+            list.size() + " call(s) not inlined to keep the caller compilable",
+            "Inlining them would have made the caller larger than 8000 bytes of bytecode, the size"
+                + " above which HotSpot never compiles a method (HugeMethodLimit).",
+            "None: the calls stay as they are.",
+            BlockedCatalog.of("inline.huge-caller").unblock(),
             ids(list));
+        case "inline.hot-inline-limit" -> add("info", "Inlining",
+            list.size() + " call(s) not inlined to keep the caller under C2's inlining limit",
+            "With --level speed, Ristretto does not grow a method past 325 bytes of bytecode"
+                + " (FreqInlineSize) if it was below: C2 would stop inlining it into its callers.",
+            "None: the calls stay, and C2 can still inline them itself at hot call sites.",
+            BlockedCatalog.of("inline.hot-inline-limit").unblock(),
+            ids(list));
+        case "inline.has-loop" -> add("info", "Inlining",
+            list.size() + " method(s) with loops left as calls",
+            "These methods contain a loop, so calling them costs little next to the work they do."
+                + " Inlined, the loop could only be compiled by the JIT as part of the caller"
+                + " (on-stack replacement), together with the caller's colder code; on the"
+                + " hot-path example that caused deoptimizations and made the program 8% slower.",
+            "None at runtime. The methods stay in the output, so it is a little larger.",
+            BlockedCatalog.of("inline.has-loop").unblock(),
+            ids(list));
+        case "inline.loop-in-expression" -> add("low", "Inlining",
+            list.size() + " method(s) with loops not inlined into a constructor call",
+            "These methods contain a loop and are called while an object is being constructed,"
+                + " e.g. new Result(countPrimes(n)). Ristretto normally moves the values waiting on"
+                + " the operand stack to local variables so the inlined loop runs on an empty stack"
+                + " (HotSpot cannot compile a loop on the stack, OSR, otherwise). An object whose"
+                + " constructor has not run yet cannot be moved to a local, so these calls stay.",
+            "Each call keeps its invocation cost, which is small next to the loop it runs.",
+            BlockedCatalog.of("inline.loop-in-expression").unblock(),
+            ids(list));
+        default -> {
+          BlockedCatalog.Entry c = BlockedCatalog.of(reason);
+          add("info", "Inlining", list.size() + " method(s) not inlined: " + c.label().toLowerCase(Locale.ROOT),
+              list.get(0).detail().lines().findFirst().orElse(c.label()),
+              c.effect(),
+              c.unblock(),
+              ids(list));
+        }
       }
     });
   }
@@ -352,8 +421,9 @@ final class AdviceEngine {
           "Line numbers and source file names (" + Fmt.bytes(debug) + ") were kept so stack traces"
               + " stay readable.",
           "They are not needed to run the program.",
-          "Use --level size to strip them. Keep the mapping file to translate obfuscated stack"
-              + " traces back with any ProGuard-compatible retrace tool.",
+          "Use --level size to strip them. Keep the mapping file to translate stack traces back"
+              + " (obfuscated names and inlined frames) with \"ristretto retrace\" or any"
+              + " ProGuard-compatible retrace tool.",
           List.of());
     }
   }

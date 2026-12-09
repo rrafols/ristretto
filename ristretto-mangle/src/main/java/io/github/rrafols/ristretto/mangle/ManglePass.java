@@ -15,6 +15,7 @@ import io.github.rrafols.ristretto.model.RClassNode;
 import io.github.rrafols.ristretto.model.RFieldNode;
 import io.github.rrafols.ristretto.model.RMethodNode;
 import io.github.rrafols.ristretto.model.Resource;
+import io.github.rrafols.ristretto.opt.InlineFrames;
 import io.github.rrafols.ristretto.opt.Pass;
 import io.github.rrafols.ristretto.opt.PassContext;
 import java.io.ByteArrayInputStream;
@@ -37,6 +38,7 @@ import org.objectweb.asm.commons.ClassRemapper;
 import org.objectweb.asm.tree.AbstractInsnNode;
 import org.objectweb.asm.tree.FieldNode;
 import org.objectweb.asm.tree.InvokeDynamicInsnNode;
+import org.objectweb.asm.tree.LineNumberNode;
 import org.objectweb.asm.tree.MethodNode;
 
 /**
@@ -75,6 +77,12 @@ public final class ManglePass implements Pass {
     mapping = new Mapping();
     ClassPool pool = ctx.pool();
     List<ClassInfo> classes = pool.programClassList();
+    collectLines(ctx.inlineFrames(), classes, mapping);
+    for (ClassInfo c : classes) {
+      if (c.node().sourceFile != null) {
+        mapping.putSourceFile(c.originalName(), c.node().sourceFile);
+      }
+    }
     if (!ctx.config().obfuscate()) {
       for (ClassInfo c : classes) {
         mapping.putClass(c.originalName(), c.name());
@@ -142,6 +150,40 @@ public final class ManglePass implements Pass {
   }
 
   // ------------------------------------------------------------------ classes
+
+
+  /** Records the inline frames of every line of inlined code still in the program. */
+  static void collectLines(InlineFrames frames, List<ClassInfo> classes, Mapping mapping) {
+    if (frames.isEmpty()) {
+      return;
+    }
+    for (ClassInfo c : classes) {
+      for (MethodNode m : c.node().methods) {
+        String id = c.originalId(m);
+        Map<Integer, List<InlineFrames.Frame>> inlined = frames.of(id);
+        if (inlined.isEmpty()) {
+          continue;
+        }
+        int first = Integer.MAX_VALUE;
+        int last = -1;
+        TreeMap<Integer, List<InlineFrames.Frame>> present = new TreeMap<>();
+        for (AbstractInsnNode i : m.instructions) {
+          if (i instanceof LineNumberNode ln) {
+            List<InlineFrames.Frame> f = inlined.get(ln.line);
+            if (f != null) {
+              present.put(ln.line, f);
+            } else {
+              first = Math.min(first, ln.line);
+              last = Math.max(last, ln.line);
+            }
+          }
+        }
+        if (!present.isEmpty()) {
+          mapping.putLines(id, new Mapping.MethodLines(last < 0 ? -1 : first, last, present));
+        }
+      }
+    }
+  }
 
   private Map<String, String> renameClasses(PassContext ctx, List<ClassInfo> classes) {
     ClassPool pool = ctx.pool();

@@ -1,5 +1,6 @@
 package io.github.rrafols.ristretto.opt;
 
+import io.github.rrafols.ristretto.model.InsnText;
 import io.github.rrafols.ristretto.journal.EventKind;
 import io.github.rrafols.ristretto.journal.Target;
 import io.github.rrafols.ristretto.model.ClassInfo;
@@ -104,12 +105,13 @@ public final class WriteOnlyFieldsPass implements Pass {
           }
           continue;
         }
+        var event = ctx.journal().event(EventKind.REMOVED, id(), Target.ofId(c.originalId(f)));
         for (Store s : sites) {
-          replaceStore(s);
+          String before = InsnText.of(s.insn());
+          event.rewrite(before, InsnText.of(replaceStore(s)) + " (the value is still computed)");
         }
         toRemove.add(f);
-        ctx.journal()
-            .event(EventKind.REMOVED, id(), Target.ofId(c.originalId(f)))
+        event
             .summary("Removed write-only field (" + sites.size() + " store"
                 + (sites.size() == 1 ? "" : "s") + " eliminated)")
             .detail(
@@ -146,7 +148,7 @@ public final class WriteOnlyFieldsPass implements Pass {
     return null;
   }
 
-  private static void replaceStore(Store s) {
+  private static InsnList replaceStore(Store s) {
     FieldInsnNode f = s.insn();
     InsnList list = new InsnList();
     list.add(Insns.pop(Type.getType(f.desc)));
@@ -159,9 +161,14 @@ public final class WriteOnlyFieldsPass implements Pass {
         }
       }
     }
+    InsnList copy = new InsnList();
+    for (AbstractInsnNode n : list) {
+      copy.add(n.clone(null));
+    }
     s.method().instructions.insert(f, list);
     s.method().instructions.remove(f);
     s.owner().markCodeModified();
+    return copy;
   }
 
   /** Uses a source analysis to check the receiver is the unmodified {@code this}. */

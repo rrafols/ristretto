@@ -7,6 +7,7 @@ import io.github.rrafols.ristretto.core.RistrettoException;
 import io.github.rrafols.ristretto.core.RistrettoOptions;
 import io.github.rrafols.ristretto.core.RunResult;
 import io.github.rrafols.ristretto.core.Version;
+import io.github.rrafols.ristretto.jit.JitRunner;
 import java.io.PrintWriter;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -23,6 +24,7 @@ import picocli.CommandLine.Spec;
     name = "ristretto",
     mixinStandardHelpOptions = true,
     versionProvider = RistrettoCli.VersionProvider.class,
+    subcommands = RetraceCommand.class,
     sortOptions = false,
     description = {
       "Shrinks, optimizes and obfuscates Java bytecode, and explains everything it did in an HTML"
@@ -34,7 +36,9 @@ import picocli.CommandLine.Spec;
       "Examples:",
       "  ristretto --in app.jar --out app-min.jar --report report/",
       "  ristretto --in app.jar --lib dep.jar --config rules.pro --out out.jar --mapping map.txt",
-      "  ristretto --in lib.jar --out lib-min.jar --keep 'public class * { public protected *; }'"
+      "  ristretto --in lib.jar --out lib-min.jar --keep 'public class * { public protected *; }'",
+      "  ristretto --in app.jar --out app-min.jar --report report/ --jit --jit-args \"400\"",
+      "  ristretto retrace map.txt crash.txt"
     })
 public final class RistrettoCli implements Callable<Integer> {
 
@@ -87,6 +91,27 @@ public final class RistrettoCli implements Callable<Integer> {
 
   @Option(names = "--jdk-home", paramLabel = "<dir>", description = "JDK to resolve platform classes against (default: the running JDK).")
   Path jdkHome;
+
+  @Option(names = "--jit", description = "Also run the original and the optimized program and compare what the JIT does with them (needs a main class).")
+  boolean jit;
+
+  @Option(names = "--main", paramLabel = "<class>", description = "Main class for --jit (default: the input's Main-Class).")
+  String mainClass;
+
+  @Option(names = "--jit-args", paramLabel = "<args>", description = "Program arguments for --jit, as one string, e.g. --jit-args \"input.txt 100\".")
+  String jitArgs;
+
+  @Option(names = "--jit-jvm-arg", paramLabel = "<option>", description = "JVM option for both versions under --jit, e.g. -Xmx1g (repeatable).")
+  List<String> jitJvmArgs = new ArrayList<>();
+
+  @Option(names = "--jit-runs", paramLabel = "<n>", defaultValue = "5", description = "Timed runs of each version under --jit (default: ${DEFAULT-VALUE}).")
+  int jitRuns;
+
+  @Option(names = "--jit-asm", paramLabel = "<n>", defaultValue = "3", description = "Print and compare the machine code of the <n> busiest methods under --jit; 0 turns it off (default: ${DEFAULT-VALUE}).")
+  int jitAsm;
+
+  @Option(names = "--runtime", paramLabel = "<jdk>", description = "Java runtime (JDK home or java launcher) to run --jit on (repeatable; default: the running one).")
+  List<Path> runtimes = new ArrayList<>();
 
   @Option(names = {"-q", "--quiet"}, description = "Only print errors.")
   boolean quiet;
@@ -151,6 +176,33 @@ public final class RistrettoCli implements Callable<Integer> {
     if (noObfuscate) {
       options.obfuscate(false);
     }
+    boolean jitOptions = mainClass != null || jitArgs != null || !runtimes.isEmpty() || !jitJvmArgs.isEmpty();
+    if (jitOptions && !jit) {
+      err.println("error: --main, --jit-args, --jit-jvm-arg and --runtime only apply with --jit.");
+      return 2;
+    }
+    if (jit) {
+      if (jitRuns < 1) {
+        err.println("error: --jit-runs must be at least 1.");
+        return 2;
+      }
+      if (jitAsm < 0) {
+        err.println("error: --jit-asm cannot be negative.");
+        return 2;
+      }
+      options.jit(true).jitRuns(jitRuns).jitAsm(jitAsm).jitArgs(JitRunner.splitArgs(jitArgs));
+      jitJvmArgs.forEach(options::jitJvmArg);
+      runtimes.forEach(options::runtime);
+      if (mainClass != null) {
+        options.mainClass(mainClass);
+      }
+      if (!quiet) {
+        options.progress(m -> {
+          out.println(m);
+          out.flush();
+        });
+      }
+    }
     RunResult r;
     try {
       r = Ristretto.run(options);
@@ -170,6 +222,18 @@ public final class RistrettoCli implements Callable<Integer> {
       }
       if (r.reportIndex() != null) {
         out.printf(Locale.ROOT, "Report   %s%n", r.reportIndex().toAbsolutePath().toUri());
+      }
+      if (r.reportInput() != null && r.reportInput().runtime() != null) {
+        for (var rc : r.reportInput().runtime().runtimes()) {
+          if (rc.problem() != null) {
+            out.printf(Locale.ROOT, "Runtime  %s: %s%n", rc.runtime().version(), rc.problem().lines().findFirst().orElse(""));
+          } else {
+            out.printf(Locale.ROOT, "Runtime  %s: %d ms → %d ms (median of %d)%s%n", rc.runtime().version(),
+                rc.original().timing().median(), rc.optimized().timing().median(),
+                rc.original().timing().millis().size(),
+                rc.forcedCompilation() ? ", -Xcomp: measures compiling" : rc.withinNoise() ? ", within noise" : String.format(Locale.ROOT, ", %+.0f%%", rc.timingChange() * 100));
+          }
+        }
       }
       if (r.warnings() > 0) {
         out.printf(Locale.ROOT, "%d warning(s), see the report's Diagnostics page.%n", r.warnings());

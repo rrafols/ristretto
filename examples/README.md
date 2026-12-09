@@ -6,6 +6,7 @@ Each example is a small program with a Ristretto configuration. `run.sh` builds 
 ./mvnw -q package -DskipTests          # once: builds the Ristretto CLI
 examples/run.sh kitchen-sink           # or hot-path, library
 examples/run.sh kitchen-sink --level size --no-obfuscate   # extra options go to ristretto
+FORCE_JIT=1 examples/run.sh kitchen-sink   # compile every method with C2 (-Xcomp), to see machine code of short programs
 ```
 
 Results go to `target/examples/<name>/`: `app.jar`, `app-min.jar`, `mapping.txt` and `report/index.html`.

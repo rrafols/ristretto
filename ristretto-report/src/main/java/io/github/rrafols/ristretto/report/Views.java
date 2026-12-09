@@ -19,6 +19,7 @@ public final class Views {
           new NavItem("changes", "Changes", "changes.html"),
           new NavItem("advice", "Advice", "advice.html"),
           new NavItem("critical", "Critical methods", "critical.html"),
+          new NavItem("runtime", "Runtime", "runtime.html"),
           new NavItem("passes", "Passes", "passes.html"),
           new NavItem("explorer", "Explorer", "explorer.html"),
           new NavItem("removed", "Removed", "removed.html"),
@@ -62,8 +63,11 @@ public final class Views {
       List<Metric> headline,
       List<SavingRow> savings,
       String savedTotal,
+      String savingsChart,
+      String breakdownChart,
       List<ImpactPoint> impact,
       List<ChangeGroup> changeGroups,
+      List<RuntimeLine> runtime,
       List<BreakdownRow> breakdown,
       String breakdownTotalBefore,
       String breakdownTotalAfter,
@@ -80,7 +84,13 @@ public final class Views {
   // ------------------------------------------------------------------- changes
 
   /** One change: what it was applied to, what happened, and the specifics. */
-  public record ChangeItem(Link target, String summary, List<String> details, String bytes) {}
+  /** One change; {@code evidence} lists the facts that made it allowed. */
+  public record ChangeItem(
+      Link target, String summary, List<String> details, List<String> evidence, String bytes,
+      List<RewriteView> rewrites, String impact) {}
+
+  /** Code before and after at one or more places ({@code count}). */
+  public record RewriteView(String before, String after, String count) {}
 
   /** All changes of one type, with the explanation shared by all of them. */
   public record ChangeGroup(
@@ -110,7 +120,104 @@ public final class Views {
       List<ChangeGroup> groups,
       List<InstanceSizeView> instances,
       int blocked,
-      List<KindCount> blockedByReason) {}
+      List<BlockedGroup> blockedGroups) {}
+
+  /**
+   * Optimizations blocked for one reason: what staying blocked costs and what would unblock them,
+   * with every item and its own explanation.
+   */
+  public record BlockedGroup(
+      String id, String code, String label, int count, String effect, String unblock,
+      List<BlockedItem> items, int moreItems) {}
+
+  /** One blocked optimization: the item, what was not done, and why (one line per fact). */
+  public record BlockedItem(Link target, String summary, List<String> why) {}
+
+  // ------------------------------------------------------------------- runtime
+
+  public record ComparisonRow(
+      String metric, String hint, String original, String optimized, String change, String changeCss) {}
+
+  public record FindingView(String severity, String code, String title, String detail, Link method) {}
+
+  public record InlineVerdictView(Link callee, String verdict, String css, String text, List<String> evidence) {}
+
+  public record JitMethodRow(
+      Link method,
+      String samples,
+      String tierBefore,
+      String tierAfter,
+      String tierCss,
+      String c2Before,
+      String c2After,
+      String codeBefore,
+      String codeAfter,
+      String note) {}
+
+  public record RuntimeSection(
+      String id,
+      String label,
+      String problem,
+      String verdict,
+      String verdictCss,
+      String verdictDetail,
+      List<KeyValue> environment,
+      List<ComparisonRow> comparison,
+      List<FindingView> findings,
+      List<InlineVerdictView> inlining,
+      List<KindCount> inliningCounts,
+      List<JitMethodRow> methods,
+      List<Link> recordings,
+      String timingChart,
+      String timelineChart,
+      MachineCodeView machineCode,
+      String warmupChart,
+      String warmupText) {}
+
+  /** Machine code of the busiest methods; {@code null} when not captured. */
+  public record MachineCodeView(String disassembler, String note, List<AsmMethodView> methods) {}
+
+  /** One method, original against optimized. */
+  public record AsmMethodView(
+      String anchor, Link method, String note, String labelBefore, String labelAfter,
+      List<ComparisonRow> rows, List<String> callsBefore, List<String> callsAfter,
+      List<String> inlinedBefore, List<String> inlinedAfter,
+      List<AsmLineView> listingBefore, List<AsmLineView> listingAfter, String codeHref) {}
+
+  /** A listing line: address, instruction(s), HotSpot's notes, and a highlight class. */
+  public record AsmLineView(String address, String code, List<String> notes, String css, String bcis) {}
+
+  /**
+   * A method's bytecode next to its machine code, linked through the bytecode indexes HotSpot
+   * records in the machine code's debug information.
+   *
+   * @param file path under the report folder, e.g. {@code code/runtime-1-asm-1a2b.html}
+   */
+  public record CodePage(String file, String title, Link method, String runtime, String disassembler,
+      String runtimeHref, List<CodeSide> sides) {}
+
+  /**
+   * One version of the method.
+   *
+   * @param coverage e.g. "12 of 34 bytecode instructions have machine code that points back at them"
+   */
+  public record CodeSide(String id, String label, String compiled, List<BcLineView> bytecode,
+      List<AsmLineView> machine, String coverage) {}
+
+  /**
+   * A bytecode instruction.
+   *
+   * @param source the source line header shown before it when the line changes, or empty
+   * @param marks kinds of machine code that point back at it: call, trap, poll, check
+   * @param points how many machine-code lines point back at it
+   */
+  public record BcLineView(int bci, String source, String text, List<String> marks, int points) {}
+
+  public record RuntimePage(boolean enabled, String workload, List<RuntimeSection> runtimes,
+      List<CodePage> codePages) {}
+
+  /** Runtime summary on the overview: one line per runtime. */
+  public record RuntimeLine(String label, String verdict, String css, String detail, int findings) {}
 
   // -------------------------------------------------------------------- advice
 
@@ -142,7 +249,7 @@ public final class Views {
       List<String> changes,
       List<String> blocked) {}
 
-  public record CriticalPage(String basis, boolean hasProfile, List<CriticalRow> rows) {}
+  public record CriticalPage(String basis, boolean hasProfile, List<CriticalRow> rows, String chart) {}
 
   // -------------------------------------------------------------------- events
 
@@ -157,7 +264,17 @@ public final class Views {
       String bytes,
       String reason) {}
 
-  public record PassRunRow(String round, String time, int events, boolean changed) {}
+  public record PassRunRow(
+      String round, String time, int events, boolean changed, String size, String sizeCss) {}
+
+  /** One pass run, measured: program size after it and what changed. */
+  public record StepRow(
+      String pass, String round, String sizeAfter, String change, String changeCss, String parts,
+      int classesChanged) {}
+
+  /** One step in a class's size history. */
+  public record ClassStepRow(
+      String step, String round, String size, String change, String changeCss, String parts) {}
 
   public record PassSection(
       String id,
@@ -169,7 +286,7 @@ public final class Views {
       List<EventRow> events,
       int totalEvents) {}
 
-  public record PassesPage(List<PassSection> sections) {}
+  public record PassesPage(List<PassSection> sections, String stepsChart, List<StepRow> steps) {}
 
   // ------------------------------------------------------------------ explorer
 
@@ -255,7 +372,9 @@ public final class Views {
       String summary,
       List<ChangeGroup> changeGroups,
       InstanceSizeView instanceSize,
-      List<EventRow> blocked,
+      List<BlockedGroup> blocked,
+      List<JitMethodRow> runtimeMethods,
+      List<ClassStepRow> sizeSteps,
       Link superClass,
       List<Link> interfaces,
       List<Link> subclasses,

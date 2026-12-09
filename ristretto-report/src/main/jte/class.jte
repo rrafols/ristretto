@@ -27,19 +27,45 @@
       @template.instances(rows = java.util.List.of(page.instanceSize()))
     </article>
   @endif
-  @if(!page.blocked().isEmpty())
-    <article class="change change-blocked">
-      <header><h3><span class="badge blocked">Not done</span></h3><span class="change-count">${page.blocked().size()}</span></header>
-      <p class="change-what">Optimizations that were possible in principle but were blocked. See <a href="../advice.html">Advice</a> for how to unblock them.</p>
-      <table class="data compact change-items">
-        <tbody>
-        @for(var b : page.blocked())
-          <tr><td class="target">@template.link(link = b.target())</td><td>${b.summary()}@if(!b.detail().isEmpty())<div class="detail">${b.detail()}</div>@endif</td></tr>
-        @endfor
-        </tbody>
-      </table>
-    </article>
-  @endif
+  @for(var g : page.blocked())
+    @template.blockedgroup(g = g, root = "../")
+  @endfor
+</section>
+@endif
+
+@if(!page.sizeSteps().isEmpty())
+<section class="card">
+  <h2>Size, step by step</h2>
+  <p class="muted">The class file measured after every pass that changed it (exact, uncompressed). See <a href="../passes.html">Passes</a> for what each pass does.</p>
+  <table class="data compact">
+    <thead><tr><th>Step</th><th>Run</th><th class="num">Size</th><th class="num">Change</th><th>Where</th></tr></thead>
+    <tbody>
+    @for(var s : page.sizeSteps())
+      <tr><td>${s.step()}</td><td>${s.round()}</td><td class="num">${s.size()}</td><td class="num"><span class="delta ${s.changeCss()}">${s.change()}</span></td><td class="why">${s.parts()}</td></tr>
+    @endfor
+    </tbody>
+  </table>
+</section>
+@endif
+
+@if(!page.runtimeMethods().isEmpty())
+<section class="card">
+  <h2>At runtime</h2>
+  <p class="muted">What the JIT did with this class's methods, original → optimized (first runtime on the <a href="../runtime.html">Runtime</a> page).</p>
+  <table class="data compact">
+    <thead><tr><th>Method</th><th class="num">Samples</th><th>Tier</th><th class="num">C2 code</th><th>Notes</th></tr></thead>
+    <tbody>
+    @for(var m : page.runtimeMethods())
+      <tr>
+        <td class="target">@template.link(link = m.method())</td>
+        <td class="num nowrap">${m.samples()}</td>
+        <td class="nowrap">${m.tierBefore()} → <span class="delta ${m.tierCss()}">${m.tierAfter()}</span></td>
+        <td class="num nowrap">${m.codeBefore()}@if(!m.codeAfter().isEmpty()) → ${m.codeAfter()}@endif</td>
+        <td class="why">${m.note()}</td>
+      </tr>
+    @endfor
+    </tbody>
+  </table>
 </section>
 @endif
 

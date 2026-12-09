@@ -3,6 +3,7 @@
 # compares their output.
 #
 #   examples/run.sh kitchen-sink|hot-path|library [extra ristretto options...]
+#   FORCE_JIT=1 examples/run.sh kitchen-sink   # machine code of every method, even in short runs
 #
 # Needs a JDK 21+ on the PATH (or JAVA_HOME) and the Ristretto CLI built once with:
 #   ./mvnw -q package -DskipTests
@@ -43,6 +44,14 @@ else
 fi
 
 extra=()
+if [[ -n "$main" ]]; then
+  # Also run both versions and compare what the JIT does with them (Runtime page).
+  extra+=(--jit --jit-runs "${JIT_RUNS:-3}")
+  if [[ -n "${FORCE_JIT:-}" ]]; then
+    # Compile every method on its first call with C2, to see machine code of short programs.
+    extra+=(--jit-asm "${JIT_ASM:-20}" --jit-jvm-arg=-Xcomp --jit-jvm-arg=-XX:-TieredCompilation)
+  fi
+fi
 if [[ "$name" == "hot-path" ]]; then
   echo "==> Recording a CPU profile (JFR)"
   "$java" -XX:StartFlightRecording=filename="$out/profile.jfr",settings=profile -jar "$out/app.jar" >/dev/null 2>&1

@@ -25,7 +25,7 @@
       @for(var i : g.items())
         <tr>
           <td class="target">@template.link(link = i.target())</td>
-          <td>${i.summary()}@if(!i.details().isEmpty())<ul class="item-details">@for(var d : i.details())<li>${d}</li>@endfor</ul>@endif</td>
+          <td>${i.summary()}@if(!i.rewrites().isEmpty())<ul class="rewrites">@for(var r : i.rewrites())<li>@if(r.after().isEmpty())${r.before()}@else<code>${r.before()}</code> <span class="arrow">→</span> <code>${r.after()}</code>@if(!r.count().isEmpty()) <span class="muted">${r.count()}</span>@endif@endif</li>@endfor</ul>@endif@if(!i.impact().isEmpty())<p class="impact">${i.impact()}</p>@endif@if(!i.details().isEmpty())<ul class="item-details">@for(var d : i.details())<li>${d}</li>@endfor</ul>@endif@if(!i.evidence().isEmpty())<details class="evidence"><summary>Why it was allowed</summary><ul>@for(var v : i.evidence())<li>${v}</li>@endfor</ul></details>@endif</td>
           <td class="num nowrap">${i.bytes()}</td>
         </tr>
       @endfor

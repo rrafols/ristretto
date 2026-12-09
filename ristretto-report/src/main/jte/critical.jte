@@ -6,6 +6,7 @@
 @if(page.rows().isEmpty())
   <p class="empty">No methods to rank.</p>
 @else
+@if(!page.chart().isEmpty())<section class="card"><figure class="chart">$unsafe{page.chart()}</figure></section>@endif
 <div class="table-tools"><input type="search" class="filter" placeholder="Filter methods…" aria-label="Filter rows"></div>
 <table class="data sortable">
   <thead><tr>

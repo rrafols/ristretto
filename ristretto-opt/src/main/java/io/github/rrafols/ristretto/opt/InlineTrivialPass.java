@@ -1,5 +1,6 @@
 package io.github.rrafols.ristretto.opt;
 
+import io.github.rrafols.ristretto.model.InsnText;
 import io.github.rrafols.ristretto.journal.EventKind;
 import io.github.rrafols.ristretto.journal.JavaNames;
 import io.github.rrafols.ristretto.journal.Target;
@@ -56,6 +57,7 @@ public final class InlineTrivialPass implements Pass {
 
   private static final class CalleeStats {
     final TreeSet<String> callers = new TreeSet<>();
+    final java.util.Set<String> evidence = new java.util.LinkedHashSet<>();
     int inlined;
     final Map<String, int[]> blockedCounts = new LinkedHashMap<>();
     final Map<String, String> blockedDetail = new HashMap<>();
@@ -88,6 +90,7 @@ public final class InlineTrivialPass implements Pass {
           continue;
         }
         Map<String, Integer> inlinedHere = new TreeMap<>();
+        List<String[]> rewrites = new ArrayList<>();
         for (AbstractInsnNode insn : m.instructions.toArray()) {
           if (!(insn instanceof MethodInsnNode call) || call.owner.startsWith("[")) {
             continue;
@@ -123,11 +126,22 @@ public final class InlineTrivialPass implements Pass {
             AccessWidener.widen(ctx, id(), caller, pool.get(f.owner), field);
           }
           InsnList replacement = build(caller, m, call, t);
+          rewrites.add(new String[] {InsnText.of(call), InsnText.of(replacement)});
           m.instructions.insert(call, replacement);
           m.instructions.remove(call);
           caller.markCodeModified();
           changed = true;
           CalleeStats s = stats.computeIfAbsent(t.ref().owner().originalId(t.ref().method()), k -> new CalleeStats());
+          s.evidence.add(howTargetIsKnown(pool, call, t.ref()));
+          if (t.payload() instanceof FieldInsnNode f && !caller.name().equals(t.ref().owner().name())) {
+            s.evidence.add("The field " + JavaNames.className(pool.hierarchy().resolveField(f.owner, f.name, f.desc)
+                .owner().originalName()) + "." + f.name + " is accessible from the callers"
+                + " (widened if needed, see Access widened).");
+          }
+          if (call.getOpcode() != Opcodes.INVOKESTATIC) {
+            s.evidence.add("A null check on the receiver keeps the NullPointerException the call"
+                + " would have thrown.");
+          }
           s.inlined++;
           s.callers.add(caller.originalId(m));
           inlinedHere.merge(
@@ -135,8 +149,10 @@ public final class InlineTrivialPass implements Pass {
         }
         if (!inlinedHere.isEmpty()) {
           int total = inlinedHere.values().stream().mapToInt(Integer::intValue).sum();
-          ctx.journal()
-              .event(EventKind.INLINED, id(), Target.ofId(caller.originalId(m)))
+          var event = ctx.journal()
+              .event(EventKind.INLINED, id(), Target.ofId(caller.originalId(m)));
+          rewrites.forEach(r -> event.rewrite(r[0], r[1]));
+          event
               .summary("Inlined " + total + " trivial call" + (total == 1 ? "" : "s"))
               .detail(
                   inlinedHere.entrySet().stream()
@@ -167,6 +183,7 @@ public final class InlineTrivialPass implements Pass {
             .summary("Inlined at " + s.inlined + " call site" + (s.inlined == 1 ? "" : "s") + " (" + shape + ")")
             .detail("Callers:\n" + s.callers.stream().limit(20).map(JavaNames::pretty).collect(Collectors.joining("\n")))
             .reason("inline.callee")
+            .evidence(s.evidence)
             .log();
       }
       for (Map.Entry<String, int[]> b : s.blockedCounts.entrySet()) {
@@ -276,6 +293,43 @@ public final class InlineTrivialPass implements Pass {
   // ------------------------------------------------------------ call sites
 
   /** The single method a call can run, or {@code null} if it may dispatch to several. */
+  /** Why the call can only reach {@code target}: the fact that makes inlining it correct. */
+  static String howTargetIsKnown(ClassPool pool, MethodInsnNode call, MethodRef target) {
+    int access = target.method().access;
+    if (call.getOpcode() == Opcodes.INVOKESTATIC) {
+      return "Static method: every call reaches this code, there is no dispatch.";
+    }
+    if ((access & Opcodes.ACC_PRIVATE) != 0) {
+      return "Private method: nothing can override it.";
+    }
+    if ((access & Opcodes.ACC_FINAL) != 0) {
+      return "Final method: no subclass can override it.";
+    }
+    if (target.owner().isFinal()) {
+      return "Declared in a final class: nothing can override it.";
+    }
+    List<String> receivers = new ArrayList<>();
+    List<String> candidates = new ArrayList<>();
+    candidates.add(call.owner);
+    candidates.addAll(pool.hierarchy().subtypes(call.owner));
+    for (String r : candidates) {
+      ClassInfo rc = pool.get(r);
+      if (rc != null && !rc.isInterface() && !rc.isAbstract()) {
+        receivers.add(JavaNames.simpleName(rc.originalName()));
+      }
+    }
+    java.util.Collections.sort(receivers);
+    String shown = receivers.size() <= 3 ? String.join(", ", receivers)
+        : String.join(", ", receivers.subList(0, 3)) + " and " + (receivers.size() - 3) + " more";
+    if (receivers.size() == 1) {
+      return "Only one concrete class can receive the call (" + shown + "), and Ristretto sees the"
+          + " whole program, so the call always reaches this method.";
+    }
+    return "The only implementation for the " + receivers.size() + " concrete classes that can"
+        + " receive the call (" + shown + "): Ristretto sees the whole program, so no other"
+        + " override exists.";
+  }
+
   static MethodRef selectTarget(ClassPool pool, MethodInsnNode call, MethodRef declared) {
     switch (call.getOpcode()) {
       case Opcodes.INVOKESTATIC:

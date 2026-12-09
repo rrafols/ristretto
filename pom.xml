@@ -34,9 +34,11 @@
     <module>ristretto-analysis</module>
     <module>ristretto-opt</module>
     <module>ristretto-mangle</module>
+    <module>ristretto-jit</module>
     <module>ristretto-report</module>
     <module>ristretto-core</module>
     <module>ristretto-cli</module>
+    <module>ristretto-maven-plugin</module>
     <module>ristretto-testkit</module>
     <module>ristretto-it</module>
   </modules>
@@ -65,6 +67,7 @@
       <dependency><groupId>${project.groupId}</groupId><artifactId>ristretto-analysis</artifactId><version>${project.version}</version></dependency>
       <dependency><groupId>${project.groupId}</groupId><artifactId>ristretto-opt</artifactId><version>${project.version}</version></dependency>
       <dependency><groupId>${project.groupId}</groupId><artifactId>ristretto-mangle</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>${project.groupId}</groupId><artifactId>ristretto-jit</artifactId><version>${project.version}</version></dependency>
       <dependency><groupId>${project.groupId}</groupId><artifactId>ristretto-report</artifactId><version>${project.version}</version></dependency>
       <dependency><groupId>${project.groupId}</groupId><artifactId>ristretto-core</artifactId><version>${project.version}</version></dependency>
       <dependency><groupId>${project.groupId}</groupId><artifactId>ristretto-cli</artifactId><version>${project.version}</version></dependency>

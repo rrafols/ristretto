@@ -26,6 +26,7 @@ public final class PassContext {
   private final Map<String, Consumer<Journal>> deferred = new LinkedHashMap<>();
   private ReachabilityResult reachability;
   private int round;
+  private final InlineFrames inlineFrames = new InlineFrames();
 
   public PassContext(
       ClassPool pool,
@@ -40,6 +41,11 @@ public final class PassContext {
     this.journal = journal;
     this.level = level;
     this.attributes = attributes;
+  }
+
+  /** Where inlined code came from (line numbers of inlined bodies). */
+  public InlineFrames inlineFrames() {
+    return inlineFrames;
   }
 
   public ClassPool pool() {

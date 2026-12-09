@@ -40,10 +40,18 @@ final class ReportBuilder {
 
   private final ReportContext ctx;
   private final ChangesBuilder changes;
+  private final RuntimeBuilder runtime;
+  private final StepsBuilder steps;
 
   ReportBuilder(ReportContext ctx) {
     this.ctx = ctx;
     this.changes = new ChangesBuilder(ctx);
+    this.runtime = new RuntimeBuilder(ctx);
+    this.steps = new StepsBuilder(ctx, this::roundLabel);
+  }
+
+  RuntimePage runtime() {
+    return runtime.page();
   }
 
   ChangesPage changes() {
@@ -165,10 +173,38 @@ final class ReportBuilder {
     in.settings().forEach((k, v) -> settings.add(new KeyValue(k, v)));
     int warnings = (int) ctx.events.stream().filter(e -> e.kind() == EventKind.WARNING).count();
     return new OverviewPage(in.toolVersion(), in.generatedAt(), in.inputs(), in.output(), headline,
-        changes.savings(), changes.savedTotal(), changes.impact(), changes.groups(ctx.events, "", false, 0),
-        breakdown, Fmt.bytes(before.size()), Fmt.bytes(after.size()), passes, origins,
+        changes.savings(), changes.savedTotal(), changes.savingsChart(), breakdownChart(before, after),
+        changes.impact(), changes.groups(ctx.events, "", false, 0),
+        runtime.overview(), breakdown, Fmt.bytes(before.size()), Fmt.bytes(after.size()), passes, origins,
         advice.stream().limit(5).toList(), advice.size(), settings, phases, Fmt.millis(phaseTotal),
         warnings, kinds(ctx.events));
+  }
+
+  private static String breakdownChart(ClassFileStats b, ClassFileStats a) {
+    String[] names = {"Constant pool", "Code", "Stack maps", "Debug info", "Annotations", "Other metadata", "Structure"};
+    long[][] v = {
+      {b.constantPool(), a.constantPool()}, {b.code(), a.code()}, {b.stackMaps(), a.stackMaps()},
+      {b.debug(), a.debug()}, {b.annotations(), a.annotations()},
+      {b.otherAttributes(), a.otherAttributes()}, {b.structure(), a.structure()}
+    };
+    List<Charts.Pair> rows = new ArrayList<>();
+    boolean grew = false;
+    for (int i = 0; i < names.length; i++) {
+      if (v[i][0] == 0 && v[i][1] == 0) {
+        continue;
+      }
+      grew |= v[i][1] > v[i][0];
+      rows.add(new Charts.Pair(names[i], v[i][0], v[i][1], names[i] + ": " + Fmt.bytes(v[i][0]) + " → "
+          + Fmt.bytes(v[i][1]) + " (" + Fmt.change(v[i][0], v[i][1]) + ")"));
+    }
+    List<Charts.LegendItem> legend = new ArrayList<>(List.of(
+        new Charts.LegendItem("viz-total", "dot", "before"),
+        new Charts.LegendItem("viz-accent", "dot", "after")));
+    if (grew) {
+      legend.add(new Charts.LegendItem("viz-grow", "dot", "after, grew"));
+    }
+    return Charts.legend(legend)
+        + Charts.dumbbell(rows, "Class file parts before and after", x -> Fmt.bytes(Math.round(x)));
   }
 
   private static Metric metric(String label, long before, long after, boolean bytes) {
@@ -254,7 +290,20 @@ final class ReportBuilder {
         : "No profile given, so methods are ranked by a static heuristic: loops (backward branches),"
             + " number of call sites that reach them, and size. Pass --profile recording.jfr for a"
             + " ranking based on real execution.";
-    return new CriticalPage(basis, hasProfile, rows);
+    List<Charts.Bar> bars = new ArrayList<>();
+    for (CriticalRow row : rows.stream().limit(15).toList()) {
+      String id = candidates.get(row.rank() - 1).getKey();
+      double value = hasProfile ? samples.get(id).self() : score.get(id);
+      String text = hasProfile ? Fmt.count((long) value) : String.format(Locale.ROOT, "%.1f", value);
+      String label = JavaNames.simpleName(Ids.owner(id)) + "." + Ids.memberName(id) + "()";
+      bars.add(new Charts.Bar(label, 0, value, "accent", text, row.method().text() + ": " + text
+          + (hasProfile ? " samples on top of the stack (" + row.samples() + ")" : " (heuristic score)")));
+    }
+    String chart = bars.isEmpty() ? "" : Charts.bars(bars,
+        hasProfile ? "CPU samples with the method itself running (self), top 15"
+            : "Heuristic score per method, top 15",
+        v -> hasProfile ? Fmt.count(Math.round(v)) : String.format(Locale.ROOT, "%.0f", v));
+    return new CriticalPage(basis, hasProfile, rows, chart);
   }
 
   private String instructionsAfter(String id, MethodMetrics m) {
@@ -279,19 +328,26 @@ final class ReportBuilder {
       runs.computeIfAbsent(r.pass(), k -> new ArrayList<>()).add(r);
     }
     List<PassSection> sections = new ArrayList<>();
+    Map<Integer, Long> deltas = steps.runDeltas();
+    List<PassRun> all = ctx.in.journal().passRuns();
     runs.forEach((id, list) -> {
       List<Event> events = new ArrayList<>();
       List<PassRunRow> rows = new ArrayList<>();
       for (PassRun r : list) {
         events.addAll(ctx.events.subList(r.firstEvent(), r.endEvent()));
-        rows.add(new PassRunRow(roundLabel(r.round()), Fmt.millis(r.nanos() / 1_000_000), r.eventCount(), r.changed()));
+        Long delta = deltas.get(all.indexOf(r));
+        rows.add(new PassRunRow(roundLabel(r.round()), Fmt.millis(r.nanos() / 1_000_000), r.eventCount(), r.changed(),
+            delta == null ? "" : delta == 0 ? "0" : StepsBuilder.signed(delta),
+            delta == null ? "neutral" : Fmt.changeCss(0, delta)));
       }
       long bytes = events.stream().mapToLong(Event::bytesSaved).sum();
+      String measured = steps.passTotal(id);
       sections.add(new PassSection(id, list.get(0).title(), PassDescriptions.TEXT.getOrDefault(id, ""),
-          rows, kinds(events), bytes > 0 ? "≈" + Fmt.bytes(bytes) : "",
+          rows, kinds(events),
+          !measured.isEmpty() ? "Measured: " + measured : bytes > 0 ? "Estimated savings: ≈" + Fmt.bytes(bytes) : "",
           events.stream().limit(MAX_EVENTS_PER_PASS).map(e -> row(e, "")).toList(), events.size()));
     });
-    return new PassesPage(sections);
+    return new PassesPage(sections, steps.chart(), steps.rows());
   }
 
   // ------------------------------------------------------------------ explorer
@@ -496,7 +552,9 @@ final class ReportBuilder {
         after == null ? "−100%" : Fmt.change(before.size(), after.size()),
         changes.classSummary(cls), changes.groups(ctx.eventsOfClass(cls), root, true, 200),
         instance == null ? null : changes.instanceView(instance, root),
-        ctx.eventsOfClass(cls).stream().filter(e -> e.kind() == EventKind.BLOCKED).map(e -> row(e, root)).toList(),
+        changes.blockedGroups(ctx.eventsOfClass(cls), root, 200),
+        runtime.classMethods(cls, root),
+        steps.classSteps(cls),
         node.superName == null ? null : classLink(node.superName, root), interfaces, subclasses,
         why, nameReason, members, events, diffs);
   }

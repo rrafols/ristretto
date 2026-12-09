@@ -33,12 +33,12 @@
   @if(page.savings().isEmpty())
     <p class="empty">The class files did not get smaller.</p>
   @else
+  <figure class="chart">$unsafe{page.savingsChart()}</figure>
   <table class="data savings">
     <tbody>
     @for(var s : page.savings())
       <tr>
         <td><strong>${s.cause()}</strong><div class="hint">${s.hint()}</div></td>
-        <td class="bars"><div class="bar saved" style="width: ${s.barPct()}%"></div></td>
         <td class="num nowrap ${s.bytes().startsWith("+") ? "grew" : null}"><strong>${s.bytes()}</strong><div class="hint">${s.share()}</div></td>
       </tr>
     @endfor
@@ -61,6 +61,24 @@
 </section>
 </div>
 
+@if(!page.runtime().isEmpty())
+<section class="card">
+  <h2>At runtime</h2>
+  <table class="data compact">
+    <tbody>
+    @for(var r : page.runtime())
+      <tr>
+        <td><span class="verdict-label ${r.css()}">${r.verdict()}</span></td>
+        <td>${r.detail()}<div class="hint">${r.label()}</div></td>
+        <td class="num nowrap">@if(r.findings() > 0)<a href="runtime.html" class="delta bad">${r.findings()} ${r.findings() == 1 ? "finding" : "findings"}</a>@else<span class="muted">no findings</span>@endif</td>
+      </tr>
+    @endfor
+    </tbody>
+  </table>
+  <p><a href="runtime.html">Compilations, inlining and deoptimizations, original against optimized →</a></p>
+</section>
+@endif
+
 @if(!page.changeGroups().isEmpty())
 <section class="card">
   <h2>Changes by type</h2>
@@ -81,13 +99,13 @@
 <section class="card">
   <h2>Where the bytes go</h2>
   <p class="muted">Class file contents before and after (${page.breakdownTotalBefore()} → ${page.breakdownTotalAfter()}), parsed from the class files.</p>
+  <figure class="chart">$unsafe{page.breakdownChart()}</figure>
   <table class="data breakdown">
-    <thead><tr><th>Part</th><th class="bars">Before / after</th><th class="num">Before</th><th class="num">After</th><th class="num">Change</th></tr></thead>
+    <thead><tr><th>Part</th><th class="num">Before</th><th class="num">After</th><th class="num">Change</th></tr></thead>
     <tbody>
     @for(var b : page.breakdown())
       <tr>
         <td><strong>${b.part()}</strong><div class="hint">${b.hint()}</div></td>
-        <td class="bars"><div class="bar before" style="width: ${b.beforePct()}%"></div><div class="bar after" style="width: ${b.afterPct()}%"></div></td>
         <td class="num">${b.before()}</td>
         <td class="num">${b.after()}</td>
         <td class="num">${b.change()}</td>
